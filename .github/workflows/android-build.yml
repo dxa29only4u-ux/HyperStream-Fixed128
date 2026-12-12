@@ -1,0 +1,72 @@
+name: HyperStream Fixed128 Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "patches/**"
+      - ".github/workflows/**"
+      - "BUILD.md"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Fixed128 build configuration
+        uses: actions/checkout@v4
+
+      - name: Check out HyperStream Android source
+        uses: actions/checkout@v4
+        with:
+          repository: djsusmith/hyperstream-android
+          ref: main
+          path: source
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Apply checked Fixed128 patch
+        run: python ../patches/apply_fixed128.py
+        working-directory: source
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Rust and Android target
+        run: |
+          rustup toolchain install nightly --profile minimal
+          rustup default nightly
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Test Rust Android FFI
+        working-directory: source
+        run: cargo test --manifest-path upstream/Cargo.toml -p mdm-android-ffi
+
+      - name: Build native ARM64 library
+        working-directory: source
+        run: cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --release -p mdm-android-ffi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble release APK
+        working-directory: source
+        run: gradle -p android :app:assembleRelease
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperStream-Fixed128-arm64
+          path: source/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
