@@ -173,7 +173,7 @@ patch_file(
         ),
         (
             '                    text = "Connections",',
-            '                    text = "Connections (fixed at 128)",'
+            '                    text = "Connections (fixed at 128)",',
             1,
             "new download label",
         ),
