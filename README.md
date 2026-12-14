@@ -16,18 +16,18 @@ The in-app Grabber browser detects Buzzheavier pages and requests the page's own
 
 ## Protocol limits still apply
 
-Fixed256 launches up to 256 worker tasks when a download can be segmented. It cannot guarantee 128 active network connections in every situation:
+Fixed256 launches up to 256 worker tasks when a download can be segmented. It cannot guarantee 256 active network connections in every situation:
 
 - A server that ignores HTTP Range requests must use one stream; parallel ranges would duplicate or corrupt the file.
 - A stream with unknown total size cannot be safely divided into byte ranges.
 - A form POST waits until the server proves range support before starting additional requests.
 - A server, proxy, or CDN can reject, throttle, or serialize excess connections. The build does not bypass remote server limits.
-- Files smaller than 128 bytes cannot supply 128 non-empty byte ranges.
+- Files smaller than 256 bytes cannot supply 256 non-empty byte ranges.
 
-This patch intentionally keeps HyperStream's range validation and single-stream fallback so the downloaded file remains correct. Forcing 128 requests against a server that refuses them can make a download fail or run slower; it does not create additional bandwidth.
+This patch intentionally keeps HyperStream's range validation and single-stream fallback so the downloaded file remains correct. Forcing 256 requests against a server that refuses them can make a download fail or run slower; it does not create additional bandwidth.
 
 ## Build
 
-Open **Actions → HyperStream Fixed128 Android Build → Run workflow**. The workflow checks out upstream HyperStream Android, applies the checked source and UI patches, runs the Rust Android FFI tests, builds the ARM64 native library, assembles the release APK, and uploads it as a workflow artifact.
+Open **Actions → HyperStream Fixed256 + Buzzheavier Android Build → Run workflow**. The workflow checks out upstream HyperStream Android, applies the checked source and UI patches, runs the Rust Android FFI tests, builds the ARM64 native library, assembles the release APK, and uploads it as a workflow artifact.
 
 Upstream project: https://github.com/djsusmith/hyperstream-android
