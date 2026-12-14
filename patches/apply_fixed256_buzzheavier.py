@@ -222,7 +222,7 @@ patch_file(
         (
             "maxConnections = 128",
             "maxConnections = 256",
-            3,
+            5,
             "force 256 setting and restore state",
         ),
     ],
