@@ -33,7 +33,7 @@ jobs:
           python-version: "3.x"
 
       - name: Apply checked Fixed256 + Buzzheavier patch
-        run: python ../patches/apply_fixed128.py
+        run: python ../patches/apply_fixed256_buzzheavier.py
         working-directory: source
 
       - name: Set up Java 21
