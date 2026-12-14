@@ -316,27 +316,54 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
     [
         (
+            "import android.annotation.SuppressLint",
+            "import android.annotation.SuppressLint\\nimport android.os.Handler\\nimport android.os.Looper",
+            1,
+            "add main-thread polling imports",
+        ),
+        (
             "                onClick = { onDownloadDetectedMedia(bestCandidate) },",
             """                onClick = {
-                    if (currentPageUrl.contains("buzzheavier.com", ignoreCase = true)) {
-                        webViewRef?.evaluateJavascript(BUZZHEAVIER_RESOLVE_JS) { raw ->
-                            val resolved = runCatching {
-                                org.json.JSONTokener(raw).nextValue() as? String
-                            }.getOrNull()
-                            if (!resolved.isNullOrBlank() && resolved.startsWith("https://")) {
-                                // Keep the complete signed URL, including its v= token.
-                                onDownloadDetectedMedia(resolved)
-                            } else {
-                                val message = resolved?.removePrefix("ERR:")
-                                    ?: "Buzzheavier link extraction failed"
-                                webViewRef?.context?.let { context ->
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        message,
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
+                    if (currentPageUrl.contains("buzzheavier.com", ignoreCase = true) ||
+                        currentPageUrl.contains("bzzhr.to", ignoreCase = true)
+                    ) {
+                        val targetWebView = webViewRef
+                        if (targetWebView == null) {
+                            onDownloadDetectedMedia(bestCandidate)
+                        } else {
+                            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+                            var attempts = 0
+                            targetWebView.evaluateJavascript(BUZZHEAVIER_RESOLVE_JS, null)
+                            fun pollBuzzheavierResult() {
+                                targetWebView.evaluateJavascript(
+                                    "window.__hsBuzzheavierResult || '__PENDING__'"
+                                ) { raw ->
+                                    val result = runCatching {
+                                        org.json.JSONTokener(raw).nextValue() as? String
+                                    }.getOrNull()
+                                    when {
+                                        result == null || result == "__PENDING__" -> {
+                                            attempts++
+                                            if (attempts < 200) {
+                                                handler.postDelayed({ pollBuzzheavierResult() }, 100)
+                                            } else {
+                                                android.widget.Toast.makeText(
+                                                    targetWebView.context,
+                                                    "Buzzheavier resolver timed out. Complete any browser verification and retry.",
+                                                    android.widget.Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                        result.startsWith("https://") -> onDownloadDetectedMedia(result)
+                                        else -> android.widget.Toast.makeText(
+                                            targetWebView.context,
+                                            result.removePrefix("ERR:"),
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             }
+                            pollBuzzheavierResult()
                         }
                     } else {
                         onDownloadDetectedMedia(bestCandidate)
@@ -348,30 +375,52 @@ patch_file(
         (
             "private const val VIDEO_DOM_SNIFFER_JS =",
             """private const val BUZZHEAVIER_RESOLVE_JS = \"\"\"
-(async function() {
-    try {
-        const link = document.querySelector('a[hx-get*=\"/download\"], button[hx-get*=\"/download\"]');
-        if (!link) return 'ERR:Download control not found on this Buzzheavier page';
-        const rawEndpoint = link.getAttribute('hx-get');
-        const endpoint = new URL(rawEndpoint, window.location.href).href;
-        const response = await fetch(endpoint, {
-            method: 'GET',
-            credentials: 'include',
-            headers: {
-                'HX-Request': 'true',
-                'HX-Current-URL': window.location.href
+(function() {
+    window.__hsBuzzheavierResult = '__PENDING__';
+    (async function() {
+        try {
+            const links = Array.from(document.querySelectorAll(
+                'a[hx-get*="/download"], button[hx-get*="/download"], [data-hx-get*="/download"]'
+            ));
+            const link = links.find(el => el.getAttribute('hx-get') || el.getAttribute('data-hx-get'));
+            if (!link) {
+                window.__hsBuzzheavierResult = 'ERR:Download control not found. Open the actual Buzzheavier file page and retry.';
+                return;
             }
-        });
-        const redirect = response.headers.get('HX-Redirect');
-        if (redirect) return new URL(redirect, window.location.href).href;
-        if (response.redirected && response.url) return response.url;
-        if (response.status === 403 || response.headers.get('cf-mitigated') === 'challenge') {
-            return 'ERR:Cloudflare challenge: complete it in this browser, then retry';
+            const rawEndpoint = link.getAttribute('hx-get') || link.getAttribute('data-hx-get');
+            const endpoint = new URL(rawEndpoint, window.location.href).href;
+            const response = await fetch(endpoint, {
+                method: 'GET',
+                credentials: 'same-origin',
+                redirect: 'manual',
+                referrer: window.location.href,
+                headers: {
+                    'HX-Request': 'true',
+                    'HX-Current-URL': window.location.href
+                }
+            });
+            const redirect = response.headers.get('HX-Redirect') ||
+                response.headers.get('hx-redirect') ||
+                response.headers.get('Location') ||
+                response.headers.get('location');
+            if (redirect) {
+                window.__hsBuzzheavierResult = new URL(redirect, endpoint).href;
+                return;
+            }
+            if (response.type === 'opaqueredirect' && response.url) {
+                window.__hsBuzzheavierResult = response.url;
+                return;
+            }
+            if (response.status === 403 || response.headers.get('cf-mitigated') === 'challenge') {
+                window.__hsBuzzheavierResult = 'ERR:Cloudflare verification is required. Complete the challenge in this browser, then retry.';
+                return;
+            }
+            window.__hsBuzzheavierResult = 'ERR:Buzzheavier returned no HX-Redirect (HTTP ' + response.status + ').';
+        } catch (error) {
+            window.__hsBuzzheavierResult = 'ERR:' + String(error);
         }
-        return 'ERR:Buzzheavier did not return HX-Redirect (HTTP ' + response.status + ')';
-    } catch (error) {
-        return 'ERR:' + String(error);
-    }
+    })();
+    return 'started';
 })();
 \"\"\"
 
