@@ -316,12 +316,6 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
     [
         (
-            "import android.annotation.SuppressLint",
-            "import android.annotation.SuppressLint\\nimport android.os.Handler\\nimport android.os.Looper",
-            1,
-            "add main-thread polling imports",
-        ),
-        (
             "                onClick = { onDownloadDetectedMedia(bestCandidate) },",
             """                onClick = {
                     if (currentPageUrl.contains("buzzheavier.com", ignoreCase = true) ||
