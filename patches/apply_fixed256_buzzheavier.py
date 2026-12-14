@@ -493,8 +493,8 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
     [
         (
-            "    onDownloadDetectedMedia: (String) -> Unit,\n    modifier: Modifier = Modifier",
-            "    onDownloadDetectedMedia: (String) -> Unit,\n    onDownloadRequest: (ExternalDownloadRequest) -> Unit,\n    modifier: Modifier = Modifier",
+            "fun VideoGrabberWebView(\n    initialUrl: String,\n    onDownloadDetectedMedia: (String) -> Unit,\n    modifier: Modifier = Modifier",
+            "fun VideoGrabberWebView(\n    initialUrl: String,\n    onDownloadDetectedMedia: (String) -> Unit,\n    onDownloadRequest: (ExternalDownloadRequest) -> Unit,\n    modifier: Modifier = Modifier",
             1,
             "expose browser download request callback",
         ),
