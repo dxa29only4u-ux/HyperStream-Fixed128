@@ -422,3 +422,22 @@ patch_file(
         ),
     ],
 )
+
+
+patch_file(
+    "upstream/crates/android-ffi/src/lib.rs",
+    [
+        (
+            "fn clamps_connections_up_to_128_unlocked() {",
+            "fn clamps_connections_up_to_256_unlocked() {",
+            1,
+            "rename concurrency ceiling regression test",
+        ),
+        (
+            "        assert_eq!(clamp_connections(500), 128);",
+            "        assert_eq!(clamp_connections(256), 256);\n        assert_eq!(clamp_connections(500), 256);",
+            1,
+            "expect 256 connection clamp",
+        ),
+    ],
+)
