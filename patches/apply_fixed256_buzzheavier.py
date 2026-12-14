@@ -484,3 +484,63 @@ patch_file(
         ),
     ],
 )
+
+
+# Browser-to-engine download handoff (1DM-style session metadata).
+# The embedded WebView now forwards the URL together with its browser session
+# headers so protected file hosts can authenticate the native engine request.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
+    [
+        (
+            "    onDownloadDetectedMedia: (String) -> Unit,\n    modifier: Modifier = Modifier",
+            "    onDownloadDetectedMedia: (String) -> Unit,\n    onDownloadRequest: (ExternalDownloadRequest) -> Unit,\n    modifier: Modifier = Modifier",
+            1,
+            "expose browser download request callback",
+        ),
+        (
+            "                    onDownloadDetectedMedia = { url ->\n                        isFullscreen = false\n                        onDownloadDetectedMedia(url)\n                    },\n                    modifier = Modifier.fillMaxSize()",
+            "                    onDownloadDetectedMedia = { url ->\n                        isFullscreen = false\n                        onDownloadDetectedMedia(url)\n                    },\n                    onDownloadRequest = { request ->\n                        isFullscreen = false\n                        onDownloadRequest(request)\n                    },\n                    modifier = Modifier.fillMaxSize()",
+            1,
+            "forward download request from fullscreen browser",
+        ),
+        (
+            "            onDownloadDetectedMedia = onDownloadDetectedMedia,\n            modifier = modifier",
+            "            onDownloadDetectedMedia = onDownloadDetectedMedia,\n            onDownloadRequest = onDownloadRequest,\n            modifier = modifier",
+            1,
+            "forward download request from embedded browser",
+        ),
+        (
+            "    onDownloadDetectedMedia: (String) -> Unit,\n    modifier: Modifier = Modifier\n) {\n    val detectedMediaUrls",
+            "    onDownloadDetectedMedia: (String) -> Unit,\n    onDownloadRequest: (ExternalDownloadRequest) -> Unit,\n    modifier: Modifier = Modifier\n) {\n    val detectedMediaUrls",
+            1,
+            "accept browser session download callback",
+        ),
+        (
+            "                        setDownloadListener { url, _, _, _, _ ->\n                            onDownloadDetectedMedia(url)\n                        }",
+            "                        setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->\n                            val fileName = Regex(\"filename\\\\*=UTF-8''([^;]+)|filename=[\\\\\\\"']?([^;\\\\\\\"']+)[\\\\\\\"']?\", RegexOption.IGNORE_CASE)\n                                .find(contentDisposition.orEmpty())?.let { match ->\n                                    (match.groups[1]?.value ?: match.groups[2]?.value)?.let { raw ->\n                                        runCatching { java.net.URLDecoder.decode(raw.trim(), \"UTF-8\") }.getOrDefault(raw.trim())\n                                    }\n                                }\n                            val cookie = CookieManager.getInstance().getCookie(url)\n                            onDownloadRequest(\n                                ExternalDownloadRequest(\n                                    url = url,\n                                    kind = LinkKind.DIRECT_FILE,\n                                    fileName = fileName,\n                                    mimeType = mimeType,\n                                    userAgent = userAgent ?: settings.userAgentString,\n                                    referer = currentPageUrl,\n                                    cookie = cookie,\n                                    isExternalBrowserHandoff = true\n                                )\n                            )\n                        }",
+            1,
+            "capture browser download URL and session headers",
+        ),
+        (
+            "            ExtendedFloatingActionButton(\n                onClick = { onDownloadDetectedMedia(bestCandidate) },",
+            "            ExtendedFloatingActionButton(\n                onClick = {\n                    val target = bestCandidate\n                    onDownloadRequest(\n                        ExternalDownloadRequest(\n                            url = target,\n                            kind = LinkParser.extractDownloadableTarget(target)?.kind ?: LinkKind.GENERIC_URL,\n                            userAgent = webViewRef?.settings?.userAgentString,\n                            referer = currentPageUrl,\n                            cookie = CookieManager.getInstance().getCookie(target),\n                            isExternalBrowserHandoff = true\n                        )\n                    )\n                },",
+            1,
+            "send browser session metadata for manual download action",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/GrabberScreen.kt",
+    [
+        (
+            "                            onDownloadDetectedMedia = { url -> onOpenFormatPicker(url) },\n                            modifier = Modifier",
+            "                            onDownloadDetectedMedia = { url -> onOpenFormatPicker(url) },\n                            onDownloadRequest = { request -> repository.setPendingExternalDownload(request) },\n                            modifier = Modifier",
+            1,
+            "route browser downloads to header-aware download sheet",
+        ),
+    ],
+)
+
+print("Browser session handoff installed: URL + User-Agent + Referer + Cookie + filename/MIME metadata.")
