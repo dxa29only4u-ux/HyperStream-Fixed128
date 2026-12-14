@@ -180,7 +180,7 @@ patch_file(
     ],
 )
 
-print("Fixed128 policy applied: 128 requested workers; protocol-correct single-stream fallbacks remain enabled.")
+print("Fixed256 policy applied: 256 requested workers; protocol-correct single-stream fallbacks remain enabled.")
 
 
 # Fixed256 + Buzzheavier WebView resolver.
