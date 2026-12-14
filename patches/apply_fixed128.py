@@ -335,11 +335,13 @@ patch_file(
                             } else {
                                 val message = resolved?.removePrefix("ERR:")
                                     ?: "Buzzheavier link extraction failed"
-                                android.widget.Toast.makeText(
-                                    webViewRef?.context,
-                                    message,
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
+                                webViewRef?.context?.let { context ->
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             }
                         }
                     } else {
