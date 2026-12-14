@@ -1,4 +1,4 @@
-name: HyperStream Fixed128 Android Build
+name: HyperStream Fixed256 + Buzzheavier Android Build
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out Fixed128 build configuration
+      - name: Check out Fixed256 + Buzzheavier build configuration
         uses: actions/checkout@v4
 
       - name: Check out HyperStream Android source
@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Apply checked Fixed128 patch
+      - name: Apply checked Fixed256 + Buzzheavier patch
         run: python ../patches/apply_fixed128.py
         working-directory: source
 
@@ -67,6 +67,6 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: HyperStream-Fixed128-arm64
+          name: HyperStream-Fixed256-Buzzheavier-arm64
           path: source/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
