@@ -288,7 +288,7 @@ patch_file(
         (
             "maxConnections.coerceIn(1, 128)",
             "maxConnections.coerceIn(1, 256)",
-            1,
+            2,
             "render up to 256 connection slots",
         ),
     ],
@@ -387,3 +387,28 @@ private const val VIDEO_DOM_SNIFFER_JS =""",
 )
 
 print("Fixed256 + Buzzheavier patch applied. The engine still respects server Range support and Cloudflare challenges.")
+
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt",
+    [
+        (
+            'text = "Engine Concurrency (Unlocked 1..128 Threads)"',
+            'text = "Engine Concurrency (Unlocked 1..256 Threads)"',
+            1,
+            "256 engine concurrency heading",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
+    [
+        (
+            "HyperStream 128-Thread Engine Ready",
+            "HyperStream 256-Thread Engine Ready",
+            1,
+            "256 engine notification title",
+        ),
+    ],
+)
