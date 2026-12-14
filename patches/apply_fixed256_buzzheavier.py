@@ -523,8 +523,21 @@ patch_file(
             "capture browser download URL and session headers",
         ),
         (
-            "            ExtendedFloatingActionButton(\n                onClick = { onDownloadDetectedMedia(bestCandidate) },",
-            "            ExtendedFloatingActionButton(\n                onClick = {\n                    val target = bestCandidate\n                    onDownloadRequest(\n                        ExternalDownloadRequest(\n                            url = target,\n                            kind = LinkParser.extractDownloadableTarget(target)?.kind ?: LinkKind.GENERIC_URL,\n                            userAgent = webViewRef?.settings?.userAgentString,\n                            referer = currentPageUrl,\n                            cookie = CookieManager.getInstance().getCookie(target),\n                            isExternalBrowserHandoff = true\n                        )\n                    )\n                },",
+            "                    } else {\n                        onDownloadDetectedMedia(bestCandidate)\n                    }\n                },",
+            """                    } else {
+                        val target = bestCandidate
+                        onDownloadRequest(
+                            ExternalDownloadRequest(
+                                url = target,
+                                kind = LinkParser.extractDownloadableTarget(target)?.kind ?: LinkKind.GENERIC_URL,
+                                userAgent = webViewRef?.settings?.userAgentString,
+                                referer = currentPageUrl,
+                                cookie = CookieManager.getInstance().getCookie(target),
+                                isExternalBrowserHandoff = true
+                            )
+                        )
+                    }
+                },""",
             1,
             "send browser session metadata for manual download action",
         ),
