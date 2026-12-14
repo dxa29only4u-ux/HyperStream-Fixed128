@@ -407,7 +407,7 @@ patch_file(
         (
             "HyperStream 128-Thread Engine Ready",
             "HyperStream 256-Thread Engine Ready",
-            1,
+            2,
             "256 engine notification title",
         ),
     ],
