@@ -1,18 +1,22 @@
-# HyperStream Fixed128 (experimental)
+# HyperStream Fixed256 + Buzzheavier (experimental)
 
-This repository builds an Android ARM64 HyperStream variant that requests the full **128-worker** connection ceiling for segmented downloads.
+This repository builds an Android ARM64 HyperStream variant that requests the full **256-worker** connection ceiling for segmented downloads.
 
-## What Fixed128 changes
+## What Fixed256 changes
 
-- Forces the engine's effective connection setting to 128, regardless of the saved slider value.
+- Forces the engine's effective connection setting to 256, regardless of the saved slider value.
 - Removes the learned per-host connection cap from the scheduler.
 - Removes the file-size-based initial worker cap.
 - Lowers the planner split threshold to 1 byte so small files are not held back by the normal split-size setting.
-- Sets the Android UI to show 128 as fixed rather than presenting a misleading adjustable value.
+- Sets the Android UI to show 256 as fixed rather than presenting a misleading adjustable value.
+
+## Buzzheavier link handling
+
+The in-app Grabber browser detects Buzzheavier pages and requests the page's own `hx-get` download endpoint with the browser session, `HX-Request`, and `HX-Current-URL` headers. It reads the `HX-Redirect` response header and passes the complete signed URL (including its query token) to the native downloader. If Buzzheavier or Cloudflare returns a challenge, complete it in the in-app browser and retry; the patch does not bypass challenges.
 
 ## Protocol limits still apply
 
-Fixed128 launches up to 128 worker tasks when a download can be segmented. It cannot guarantee 128 active network connections in every situation:
+Fixed256 launches up to 256 worker tasks when a download can be segmented. It cannot guarantee 128 active network connections in every situation:
 
 - A server that ignores HTTP Range requests must use one stream; parallel ranges would duplicate or corrupt the file.
 - A stream with unknown total size cannot be safely divided into byte ranges.
