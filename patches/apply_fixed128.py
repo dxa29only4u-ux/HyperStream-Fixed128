@@ -181,3 +181,209 @@ patch_file(
 )
 
 print("Fixed128 policy applied: 128 requested workers; protocol-correct single-stream fallbacks remain enabled.")
+
+
+# Fixed256 + Buzzheavier WebView resolver.
+# Keep this as a second-stage patch so the existing, already-validated Fixed128
+# anchors remain useful while the unlocked ceiling is raised end-to-end.
+patch_file(
+    "upstream/crates/engine/src/download.rs",
+    [
+        (
+            "pub const MAX_CONNECTIONS_UNLOCKED: u32 = 128;",
+            "pub const MAX_CONNECTIONS_UNLOCKED: u32 = 256;",
+            1,
+            "raise native engine ceiling to 256",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmModels.kt",
+    [
+        (
+            '@SerialName("max_connections") val maxConnections: Int = 128,',
+            '@SerialName("max_connections") val maxConnections: Int = 256,',
+            2,
+            "256 model defaults",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmRepository.kt",
+    [
+        (
+            "connections.coerceIn(1, 128)",
+            "connections.coerceIn(1, 256)",
+            1,
+            "allow 256 per-download connections",
+        ),
+        (
+            "it.maxConnections.coerceIn(1, 128)",
+            "it.maxConnections.coerceIn(1, 256)",
+            1,
+            "allow 256 saved setting",
+        ),
+        (
+            "maxConnections = 128",
+            "maxConnections = 256",
+            2,
+            "force 256 setting and restore state",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt",
+    [
+        (
+            'Text("Connections per Download: 128 (forced)")',
+            'Text("Connections per Download: 256 (forced)")',
+            1,
+            "256 fixed connection label",
+        ),
+        (
+            "value = 128f,",
+            "value = 256f,",
+            1,
+            "256 fixed slider value",
+        ),
+        (
+            "valueRange = 1f..128f,",
+            "valueRange = 1f..256f,",
+            1,
+            "256 slider range",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/NewDownloadSheet.kt",
+    [
+        (
+            "val connectionChoices = listOf(128)",
+            "val connectionChoices = listOf(256)",
+            1,
+            "force 256 new-download choice",
+        ),
+        (
+            'text = "Connections (fixed at 128)",',
+            'text = "Connections (fixed at 256)",',
+            1,
+            "256 new-download label",
+        ),
+        (
+            "meta.sizeBytes >= 200L * mb -> 128",
+            "meta.sizeBytes >= 200L * mb -> 256",
+            1,
+            "select 256 for large files",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/components/SegmentMapBar.kt",
+    [
+        (
+            "maxConnections.coerceIn(1, 128)",
+            "maxConnections.coerceIn(1, 256)",
+            1,
+            "render up to 256 connection slots",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/components/SmartFormatPickerSheet.kt",
+    [
+        (
+            "listOf(16, 32, 64, 128)",
+            "listOf(16, 32, 64, 128, 256)",
+            1,
+            "expose 256 in format picker",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2uiRenderer.kt",
+    [
+        (
+            " / 128 Threads • Peak ",
+            " / 256 Threads • Peak ",
+            1,
+            "256 thread status label",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
+    [
+        (
+            "                onClick = { onDownloadDetectedMedia(bestCandidate) },",
+            """                onClick = {
+                    if (currentPageUrl.contains("buzzheavier.com", ignoreCase = true)) {
+                        webViewRef?.evaluateJavascript(BUZZHEAVIER_RESOLVE_JS) { raw ->
+                            val resolved = runCatching {
+                                org.json.JSONTokener(raw).nextValue() as? String
+                            }.getOrNull()
+                            if (!resolved.isNullOrBlank() && resolved.startsWith("https://")) {
+                                // Keep the complete signed URL, including its v= token.
+                                onDownloadDetectedMedia(resolved)
+                            } else {
+                                val message = resolved?.removePrefix("ERR:")
+                                    ?: "Buzzheavier link extraction failed"
+                                android.widget.Toast.makeText(
+                                    webViewRef?.context,
+                                    message,
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    } else {
+                        onDownloadDetectedMedia(bestCandidate)
+                    }
+                },""",
+            1,
+            "route Buzzheavier through its in-session resolver",
+        ),
+        (
+            "private const val VIDEO_DOM_SNIFFER_JS =",
+            """private const val BUZZHEAVIER_RESOLVE_JS = \"\"\"
+(async function() {
+    try {
+        const link = document.querySelector('a[hx-get*=\"/download\"], button[hx-get*=\"/download\"]');
+        if (!link) return 'ERR:Download control not found on this Buzzheavier page';
+        const rawEndpoint = link.getAttribute('hx-get');
+        const endpoint = new URL(rawEndpoint, window.location.href).href;
+        const response = await fetch(endpoint, {
+            method: 'GET',
+            credentials: 'include',
+            headers: {
+                'HX-Request': 'true',
+                'HX-Current-URL': window.location.href
+            }
+        });
+        const redirect = response.headers.get('HX-Redirect');
+        if (redirect) return new URL(redirect, window.location.href).href;
+        if (response.redirected && response.url) return response.url;
+        if (response.status === 403 || response.headers.get('cf-mitigated') === 'challenge') {
+            return 'ERR:Cloudflare challenge: complete it in this browser, then retry';
+        }
+        return 'ERR:Buzzheavier did not return HX-Redirect (HTTP ' + response.status + ')';
+    } catch (error) {
+        return 'ERR:' + String(error);
+    }
+})();
+\"\"\"
+
+private const val VIDEO_DOM_SNIFFER_JS =""",
+            1,
+            "install same-session Buzzheavier HX-Redirect resolver",
+        ),
+    ],
+)
+
+print("Fixed256 + Buzzheavier patch applied. The engine still respects server Range support and Cloudflare challenges.")
