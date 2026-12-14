@@ -408,3 +408,17 @@ patch_file(
         ),
     ],
 )
+
+
+
+patch_file(
+    "upstream/crates/android-ffi/src/controller.rs",
+    [
+        (
+            "/// Maximum connections unlocked on Android (`1..=128`).",
+            "/// Maximum connections unlocked on Android (`1..=256`).",
+            1,
+            "update Android FFI concurrency documentation",
+        ),
+    ],
+)
