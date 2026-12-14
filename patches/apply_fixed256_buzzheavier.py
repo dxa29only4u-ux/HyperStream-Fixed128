@@ -220,15 +220,9 @@ patch_file(
             "allow 256 per-download connections",
         ),
         (
-            "it.maxConnections.coerceIn(1, 128)",
-            "it.maxConnections.coerceIn(1, 256)",
-            1,
-            "allow 256 saved setting",
-        ),
-        (
             "maxConnections = 128",
             "maxConnections = 256",
-            2,
+            3,
             "force 256 setting and restore state",
         ),
     ],
