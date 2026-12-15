@@ -1511,3 +1511,48 @@ patch_file(
     ],
 )
 print("Added full 256-cell connection map and uncapped scrollable live worker list backed by engine connection telemetry.")
+
+
+# MaterialTheme is @Composable; resolve its colors before entering Canvas draw scope.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/ProgressInspectorSheet.kt",
+    [
+        (
+            """                    val workerMap = item.workers.associateBy { it.id }
+                    val mapCells = maxOf(item.maxConnections, item.segments.size, item.workers.size)
+                        .coerceIn(1, 256)
+                    Canvas(""",
+            """                    val workerMap = item.workers.associateBy { it.id }
+                    val mapCells = maxOf(item.maxConnections, item.segments.size, item.workers.size)
+                        .coerceIn(1, 256)
+                    val workerActiveColor = Color(0xFF38BDF8)
+                    val workerFinishedColor = MaterialTheme.colorScheme.primary
+                    val workerIdleColor = MaterialTheme.colorScheme.outlineVariant
+                    val downloadCompleted = item.status == "Completed"
+                    Canvas(""",
+            1,
+            "resolve Compose colors before Canvas drawing",
+        ),
+        (
+            """                                worker?.active == true -> Color(0xFF38BDF8)
+                                worker?.status == "Finished" -> MaterialTheme.colorScheme.primary
+                                worker != null -> MaterialTheme.colorScheme.outlineVariant
+                                segment != null && segment.end > 0 && segment.pos >= segment.end ->
+                                    MaterialTheme.colorScheme.primary
+                                segment?.active == true -> Color(0xFF38BDF8)
+                                item.status == "Completed" -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.outlineVariant""",
+            """                                worker?.active == true -> workerActiveColor
+                                worker?.status == "Finished" -> workerFinishedColor
+                                worker != null -> workerIdleColor
+                                segment != null && segment.end > 0 && segment.pos >= segment.end ->
+                                    workerFinishedColor
+                                segment?.active == true -> workerActiveColor
+                                downloadCompleted -> workerFinishedColor
+                                else -> workerIdleColor""",
+            1,
+            "remove composable theme calls from Canvas draw lambda",
+        ),
+    ],
+)
+print("Fixed Canvas compile error by resolving all MaterialTheme colors in the composable scope.");
