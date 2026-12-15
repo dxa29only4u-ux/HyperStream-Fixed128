@@ -320,4 +320,15 @@ replace_exact(
     label="test Adaptive Engine default is OFF",
 )
 
+# Upstream's current slow-worker grace is 5 seconds. Two existing unit tests
+# used a 3-second sample while expecting the connection to be shed, which
+# contradicts too_slow() and makes the engine test suite fail deterministically.
+replace_exact(
+    "upstream/crates/engine/src/download.rs",
+    ```        let (left, three) = (1 << 30, Duration::from_secs(3));```,
+    ```        let (left, three) = (1 << 30, Duration::from_secs(6));```,
+    count=2,
+    label="align slow-worker unit tests with the 5-second grace period",
+)
+
 print("Adaptive Engine patch applied: optional progressive worker ramp-up, persisted ON/OFF setting, and default-OFF regression test.")
