@@ -36,19 +36,9 @@ patch_file(
     [
         (
             "        Options {\n            max_connections: 8,\n            min_split: 12 * 1024,",
-            "        Options {\n            max_connections: MAX_CONNECTIONS_UNLOCKED,\n            min_split: 1,",
+            "        Options {\n            max_connections: 128,\n            min_split: 1,",
             1,
-            "default options",
-        ),
-        (
-            "    pub fn connections(&self) -> u32 {\n"
-            "        self.max_connections.clamp(1, MAX_CONNECTIONS_UNLOCKED)\n"
-            "    }",
-            "    pub fn connections(&self) -> u32 {\n"
-            "        MAX_CONNECTIONS_UNLOCKED\n"
-            "    }",
-            1,
-            "force connection count",
+            "default options and small split threshold",
         ),
         (
             "Planner::new(size, opts.min_split)",
@@ -62,40 +52,6 @@ patch_file(
             1,
             "resume planner minimum split",
         ),
-        (
-            "    // No more connections than the host is known to allow.\n"
-            "    let host = ctx.target().url.host_str().unwrap_or(\"\").to_owned();\n"
-            "    let learned = ctx.opts.host_limits.as_ref().and_then(|h| h.cap(&host));\n"
-            "    let wanted = ctx.opts.connections();\n"
-            "    if let Some(cap) = learned.filter(|c| *c < wanted) {\n"
-            "        ctx.shared\n"
-            "            .event(format!(\"{host} allows {cap} connection(s) (learned)\"));\n"
-            "    }\n"
-            "    let max = learned.map_or(wanted, |c| c.min(wanted));\n"
-            "    // A small file starts with fewer connections (one per INITIAL_PIECE): opened all at once\n"
-            "    // they would cut it into slivers and fetch some twice (benchmark 2026-10-30: 256 KiB took\n"
-            "    // 13-19 requests; IDM, which ramps up in waves, took 4). Later splits still go down to\n"
-            "    // `min_split` as connections free up.\n"
-            "    let size = ctx.shared.with_planner(|p| p.size());\n"
-            "    let by_size = u32::try_from(size.div_ceil(INITIAL_PIECE)).unwrap_or(u32::MAX);\n"
-            "    let max = max.min(by_size.max(1)).max(1);",
-            "    // Fixed128: ignore learned host caps and the small-file worker heuristic.\n"
-            "    // Range support and the planner still determine whether parallel transfers are valid.\n"
-            "    let max = MAX_CONNECTIONS_UNLOCKED;",
-            1,
-            "force scheduler worker count",
-        ),
-        (
-            "        assert_eq!(with(0).connections(), 1);\n"
-            "        assert_eq!(with(100).connections(), 100);\n"
-            "        assert_eq!(with(5000).connections(), MAX_CONNECTIONS_UNLOCKED);",
-            "        assert_eq!(with(0).connections(), MAX_CONNECTIONS_UNLOCKED);\n"
-            "        assert_eq!(with(8).connections(), MAX_CONNECTIONS_UNLOCKED);\n"
-            "        assert_eq!(with(32).connections(), MAX_CONNECTIONS_UNLOCKED);\n"
-            "        assert_eq!(with(5000).connections(), MAX_CONNECTIONS_UNLOCKED);",
-            1,
-            "Fixed128 regression test",
-        ),
     ],
 )
 
@@ -107,85 +63,18 @@ patch_file(
             '@SerialName("max_connections") val maxConnections: Int = 32,',
             '@SerialName("max_connections") val maxConnections: Int = 128,',
             2,
-            "model defaults",
+            "default connection settings",
         ),
     ],
 )
 
-repository = "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmRepository.kt"
-patch_file(
-    repository,
-    [
-        (
-            "            _uiState.value = parsed.copy(settings = effectiveSettings)",
-            "            _uiState.value = parsed.copy(settings = effectiveSettings.copy(maxConnections = 128))",
-            1,
-            "force displayed setting",
-        ),
-        (
-            "                it.copy(maxConnections = it.maxConnections.coerceIn(1, 128))",
-            "                it.copy(maxConnections = 128)",
-            1,
-            "force saved setting",
-        ),
-    ],
-)
-
-settings_screen = "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt"
-patch_file(
-    settings_screen,
-    [
-        (
-            '                    Text("Default Connections per Download: ${s.maxConnections} / 128")\n'
-            "                    Slider(\n"
-            "                        value = s.maxConnections.toFloat(),\n"
-            "                        onValueChange = { v -> onUpdateSettings { it.copy(maxConnections = v.toInt().coerceIn(1, 128)) } },\n"
-            "                        valueRange = 1f..128f\n"
-            "                    )",
-            '                    Text("Connections per Download: 128 (forced)")\n'
-            "                    Slider(\n"
-            "                        value = 128f,\n"
-            "                        onValueChange = {},\n"
-            "                        valueRange = 1f..128f,\n"
-            "                        enabled = false\n"
-            "                    )",
-            1,
-            "fixed connection UI",
-        ),
-        (
-            'text = "Min Split Size: ${s.minSplitKb} KB • Global Speed Cap: ${if (s.speedLimitKbps == 0L) "Unlimited" else "${s.speedLimitKbps} KB/s"}",',
-            'text = "Split threshold: 1 byte (forced) • Global Speed Cap: ${if (s.speedLimitKbps == 0L) "Unlimited" else "${s.speedLimitKbps} KB/s"}",',
-            1,
-            "fixed split UI",
-        ),
-    ],
-)
-
-new_download = "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/NewDownloadSheet.kt"
-patch_file(
-    new_download,
-    [
-        (
-            "    val connectionChoices = listOf(16, 32, 64, 128)",
-            "    val connectionChoices = listOf(128)",
-            1,
-            "new download selector",
-        ),
-        (
-            '                    text = "Connections",',
-            '                    text = "Connections (fixed at 128)",',
-            1,
-            "new download label",
-        ),
-    ],
-)
-
-print("Fixed256 policy applied: 256 requested workers; protocol-correct single-stream fallbacks remain enabled.")
+print("Variable concurrency base applied: configured values are preserved; the native maximum is raised separately to 256.")
 
 
 # Fixed256 + Buzzheavier WebView resolver.
-# Keep this as a second-stage patch so the existing, already-validated Fixed128
-# anchors remain useful while the unlocked ceiling is raised end-to-end.
+
+# 256 is the ceiling, not a forced connection count. Preserve the user's
+# selected value from Settings or the per-download selector all the way to Rust.
 patch_file(
     "upstream/crates/engine/src/download.rs",
     [
@@ -199,13 +88,13 @@ patch_file(
 )
 
 patch_file(
-    "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmModels.kt",
+    "upstream/crates/android-ffi/src/models.rs",
     [
         (
-            '@SerialName("max_connections") val maxConnections: Int = 128,',
-            '@SerialName("max_connections") val maxConnections: Int = 256,',
-            2,
-            "256 model defaults",
+            "            max_connections: 32,",
+            "            max_connections: 128,",
+            1,
+            "set a moderate configurable default",
         ),
     ],
 )
@@ -217,13 +106,13 @@ patch_file(
             "connections.coerceIn(1, 128)",
             "connections.coerceIn(1, 256)",
             1,
-            "allow 256 per-download connections",
+            "allow per-download values through 256",
         ),
         (
-            "maxConnections = 128",
-            "maxConnections = 256",
-            5,
-            "force 256 setting and restore state",
+            "it.maxConnections.coerceIn(1, 128)",
+            "it.maxConnections.coerceIn(1, 256)",
+            1,
+            "allow saved default values through 256",
         ),
     ],
 )
@@ -232,22 +121,28 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt",
     [
         (
-            'Text("Connections per Download: 128 (forced)")',
-            'Text("Connections per Download: 256 (forced)")',
+            'text = "Engine Concurrency (Unlocked 1..128 Threads)"',
+            'text = "Engine Concurrency (Unlocked 1..256 Threads)"',
             1,
-            "256 fixed connection label",
+            "show selectable 256 maximum",
         ),
         (
-            "value = 128f,",
-            "value = 256f,",
+            'Text("Default Connections per Download: ${s.maxConnections} / 128")',
+            'Text("Default Connections per Download: ${s.maxConnections} / 256")',
             1,
-            "256 fixed slider value",
+            "show current configured default",
         ),
         (
-            "valueRange = 1f..128f,",
-            "valueRange = 1f..256f,",
+            "onUpdateSettings { it.copy(maxConnections = v.toInt().coerceIn(1, 128)) }",
+            "onUpdateSettings { it.copy(maxConnections = v.toInt().coerceIn(1, 256)) }",
             1,
-            "256 slider range",
+            "save settings value in 1..256",
+        ),
+        (
+            "valueRange = 1f..128f",
+            "valueRange = 1f..256f,\n                        steps = 254",
+            1,
+            "allow every integer setting from 1 through 256",
         ),
     ],
 )
@@ -256,22 +151,99 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/NewDownloadSheet.kt",
     [
         (
-            "val connectionChoices = listOf(128)",
-            "val connectionChoices = listOf(256)",
+            "import androidx.compose.material3.Surface",
+            "import androidx.compose.material3.Surface\nimport androidx.compose.material3.Slider",
             1,
-            "force 256 new-download choice",
+            "import per-download connection slider",
         ),
         (
-            'text = "Connections (fixed at 128)",',
-            'text = "Connections (fixed at 256)",',
+            """    val connectionChoices = listOf(16, 32, 64, 128)
+    var selectedConnections by remember {
+        mutableIntStateOf(connectionChoices.minByOrNull { kotlin.math.abs(it - defaultConnections) } ?: 128)
+    }""",
+            """    var selectedConnections by remember(initialRequest?.url, defaultConnections) {
+        mutableIntStateOf(defaultConnections.coerceIn(1, 256))
+    }""",
             1,
-            "256 new-download label",
+            "initialize per-download count from the saved user preference",
         ),
         (
-            "meta.sizeBytes >= 200L * mb -> 128",
-            "meta.sizeBytes >= 200L * mb -> 256",
+            """            // Connections segmented selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Connections",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        connectionChoices.forEach { count ->
+                            val selected = selectedConnections == count
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { selectedConnections = count }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = count.toString(),
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }""",
+            """            // Exact per-download concurrency selector: every integer from 1 to 256.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Connections",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "$selectedConnections / 256",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = selectedConnections.toFloat(),
+                    onValueChange = { selectedConnections = it.toInt().coerceIn(1, 256) },
+                    valueRange = 1f..256f,
+                    steps = 254
+                )
+                Text(
+                    text = "Choose 1–256 parallel connections. The server and file size may limit the number actually opened.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }""",
             1,
-            "select 256 for large files",
+            "replace preset pills with an exact 1..256 slider",
         ),
     ],
 )
@@ -292,10 +264,66 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/components/SmartFormatPickerSheet.kt",
     [
         (
-            "listOf(16, 32, 64, 128)",
-            "listOf(16, 32, 64, 128, 256)",
+            "import androidx.compose.material3.Surface",
+            "import androidx.compose.material3.Surface\nimport androidx.compose.material3.Slider",
             1,
-            "expose 256 in format picker",
+            "import smart-format connection slider",
+        ),
+        (
+            """                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(16, 32, 64, 128).forEach { conns ->
+                                    val active = selectedConnections == conns
+                                    FilterChip(
+                                        selected = active,
+                                        onClick = {
+                                            selectedConnections = conns
+                                            userOverrodeConnections = true
+                                            autoThreadReason = "Manual selection (${conns}T)"
+                                        },
+                                        label = { Text("${conns}T", fontWeight = if (active) FontWeight.Bold else FontWeight.Normal) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                        ),
+                                        border = BorderStroke(
+                                            width = if (active) 1.5.dp else 1.dp,
+                                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                        )
+                                    )
+                                }
+                            }""",
+            """                            Text(
+                                text = "${selectedConnections}T / 256T",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )""",
+            1,
+            "display exact selected smart-format connection count",
+        ),
+        (
+            """                        Text(
+                            text = autoThreadReason,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )""",
+            """                        Slider(
+                            value = selectedConnections.toFloat(),
+                            onValueChange = { value ->
+                                selectedConnections = value.toInt().coerceIn(1, 256)
+                                userOverrodeConnections = true
+                                autoThreadReason = "Manual selection (${selectedConnections}T)"
+                            },
+                            valueRange = 1f..256f,
+                            steps = 254
+                        )
+                        Text(
+                            text = autoThreadReason,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )""",
+            1,
+            "allow smart-format downloads to select every integer from 1 to 256",
         ),
     ],
 )
@@ -311,6 +339,65 @@ patch_file(
         ),
     ],
 )
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
+    [
+        (
+            "HyperStream 128-Thread Engine Ready",
+            "HyperStream 256-Worker Engine Ready",
+            2,
+            "256 maximum engine notification title",
+        ),
+    ],
+)
+
+patch_file(
+    "upstream/crates/android-ffi/src/controller.rs",
+    [
+        (
+            "/// Maximum connections unlocked on Android (`1..=128`).",
+            "/// Maximum connections unlocked on Android (`1..=256`).",
+            1,
+            "update Android FFI concurrency documentation",
+        ),
+    ],
+)
+
+patch_file(
+    "upstream/crates/android-ffi/src/lib.rs",
+    [
+        (
+            "/// Clamps any requested connection count into `1..=MAX_CONNECTIONS_UNLOCKED` (`128`).",
+            "/// Clamps any requested connection count into `1..=MAX_CONNECTIONS_UNLOCKED` (`256`).",
+            1,
+            "update FFI clamp documentation",
+        ),
+        (
+            """    fn clamps_connections_up_to_128_unlocked() {
+        assert_eq!(clamp_connections(0), 1);
+        assert_eq!(clamp_connections(8), 8);
+        assert_eq!(clamp_connections(32), 32);
+        assert_eq!(clamp_connections(128), 128);
+        assert_eq!(clamp_connections(500), 128);
+    }""",
+            """    fn clamps_connections_up_to_256_unlocked() {
+        assert_eq!(clamp_connections(0), 1);
+        assert_eq!(clamp_connections(1), 1);
+        assert_eq!(clamp_connections(8), 8);
+        assert_eq!(clamp_connections(32), 32);
+        assert_eq!(clamp_connections(128), 128);
+        assert_eq!(clamp_connections(256), 256);
+        assert_eq!(clamp_connections(500), 256);
+    }""",
+            1,
+            "test configurable connection range and upper clamp",
+        ),
+    ],
+)
+
+print("Variable concurrency enabled: Settings and per-download selectors accept 1..=256; engine honors the requested value subject to server and file constraints.")
+
 
 patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/browser/VideoGrabberWebView.kt",
