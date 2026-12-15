@@ -556,4 +556,31 @@ patch_file(
     ],
 )
 
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/ProgressInspectorSheet.kt",
+    [
+        (
+            """                                    onRefreshLink?.invoke(caughtUrl)
+                                    showRefreshLinkDialog = false
+                                    onDismiss()
+                                }
+                            )""",
+            """                                    onRefreshLink?.invoke(caughtUrl)
+                                    showRefreshLinkDialog = false
+                                    onDismiss()
+                                },
+                                onDownloadRequest = { request ->
+                                    refreshUrlInput = request.url
+                                    showBrowserCatcher = false
+                                    onRefreshLink?.invoke(request.url)
+                                    showRefreshLinkDialog = false
+                                    onDismiss()
+                                }
+                            )""",
+            1,
+            "pass browser download request in progress inspector",
+        ),
+    ],
+)
+
 print("Browser session handoff installed: URL + User-Agent + Referer + Cookie + filename/MIME metadata.")
