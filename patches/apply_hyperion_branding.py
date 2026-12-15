@@ -25,9 +25,19 @@ def rebrand_visible_strings(path: str) -> None:
     if not target.is_file():
         raise SystemExit(f"Required upstream file is missing: {path}")
     source = target.read_text(encoding="utf-8")
+    def replace_string_literal(match: re.Match[str]) -> str:
+        # Keep Kotlin interpolation expressions and identifiers intact:
+        # "Creator: ${HyperStreamCredits.CREATOR_NAME}" must still reference
+        # the upstream HyperStreamCredits object.
+        return re.sub(
+            r'(\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*)|HyperStream',
+            lambda part: part.group(1) if part.group(1) is not None else "Hyperion",
+            match.group(0),
+        )
+
     updated = re.sub(
         r'"(?:\\.|[^"\\])*"',
-        lambda match: match.group(0).replace("HyperStream", "Hyperion"),
+        replace_string_literal,
         source,
     )
     if updated == source:
