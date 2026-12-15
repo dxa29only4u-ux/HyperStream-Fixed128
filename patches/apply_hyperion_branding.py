@@ -68,7 +68,7 @@ for path in [
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/CreditsScreen.kt",
     '"https://github.com/djsusmith/hyperstream-android"',
-    '"https://github.com/dxa29only4u-ux/HyperStream-Fixed128"',
+    '"https://github.com/dxa29only4u-ux/Hyperion"',
 )
 replace_exact(
     "upstream/crates/android-ffi/src/models.rs",
