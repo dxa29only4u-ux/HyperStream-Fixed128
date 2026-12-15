@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="0.90" android:scaleY="0.90" android:pivotX="54" android:pivotY="54">
+    <group android:scaleX="0.66" android:scaleY="0.66" android:pivotX="54" android:pivotY="54">
         <path android:pathData="M12,56.3 L69.6,15.2 L53.4,45.4 L91.8,45.4 L56.8,57.4 Z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="12" android:startY="15" android:endX="92" android:endY="57">
