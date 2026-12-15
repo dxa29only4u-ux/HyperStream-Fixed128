@@ -21,34 +21,34 @@ def replace_once(old: str, new: str, label: str) -> None:
 
 # Compose animation and horizontal-swipe support.
 replace_once(
-    "import androidx.compose.foundation.background\\n",
-    "import androidx.compose.animation.AnimatedContent\\n"
-    "import androidx.compose.animation.fadeIn\\n"
-    "import androidx.compose.animation.fadeOut\\n"
-    "import androidx.compose.animation.slideInHorizontally\\n"
-    "import androidx.compose.animation.slideOutHorizontally\\n"
-    "import androidx.compose.animation.togetherWith\\n"
-    "import androidx.compose.animation.core.tween\\n"
-    "import androidx.compose.foundation.background\\n",
+    "import androidx.compose.foundation.background\n",
+    "import androidx.compose.animation.AnimatedContent\n"
+    "import androidx.compose.animation.fadeIn\n"
+    "import androidx.compose.animation.fadeOut\n"
+    "import androidx.compose.animation.slideInHorizontally\n"
+    "import androidx.compose.animation.slideOutHorizontally\n"
+    "import androidx.compose.animation.togetherWith\n"
+    "import androidx.compose.animation.core.tween\n"
+    "import androidx.compose.foundation.background\n",
     "animated tab transition imports",
 )
 replace_once(
-    "import androidx.compose.foundation.clickable\\n",
-    "import androidx.compose.foundation.clickable\\n"
-    "import androidx.compose.foundation.gestures.detectHorizontalDragGestures\\n",
+    "import androidx.compose.foundation.clickable\n",
+    "import androidx.compose.foundation.clickable\n"
+    "import androidx.compose.foundation.gestures.detectHorizontalDragGestures\n",
     "horizontal swipe gesture import",
 )
 replace_once(
-    "import androidx.compose.foundation.layout.navigationBarsPadding\\n",
-    "import androidx.compose.foundation.layout.navigationBarsPadding\\n"
-    "import androidx.compose.foundation.layout.offset\\n",
+    "import androidx.compose.foundation.layout.navigationBarsPadding\n",
+    "import androidx.compose.foundation.layout.navigationBarsPadding\n"
+    "import androidx.compose.foundation.layout.offset\n",
     "notification badge offset import",
 )
 replace_once(
-    "import androidx.compose.ui.platform.LocalContext\\n",
-    "import androidx.compose.ui.input.pointer.consume\\n"
-    "import androidx.compose.ui.input.pointer.pointerInput\\n"
-    "import androidx.compose.ui.platform.LocalContext\\n",
+    "import androidx.compose.ui.platform.LocalContext\n",
+    "import androidx.compose.ui.input.pointer.consume\n"
+    "import androidx.compose.ui.input.pointer.pointerInput\n"
+    "import androidx.compose.ui.platform.LocalContext\n",
     "pointer input imports",
 )
 
@@ -367,63 +367,63 @@ source = source[:case_start] + new_cases + source[case_end:]
 
 # Add horizontal swipe navigation and slide/fade transitions between the five main tabs.
 replace_once(
-    "            Box(\\n"
-    "                modifier = Modifier\\n"
-    "                    .fillMaxSize()\\n"
-    "                    .padding(innerPadding)\\n"
-    "            ) {\\n"
+    "            Box(\n"
+    "                modifier = Modifier\n"
+    "                    .fillMaxSize()\n"
+    "                    .padding(innerPadding)\n"
+    "            ) {\n"
     "                when (selectedTab) {",
-    "            Box(\\n"
-    "                modifier = Modifier\\n"
-    "                    .fillMaxSize()\\n"
-    "                    .padding(innerPadding)\\n"
-    "                    .pointerInput(selectedTab) {\\n"
-    "                        if (selectedTab in 0..4) {\\n"
-    "                            var dragDistance = 0f\\n"
-    "                            detectHorizontalDragGestures(\\n"
-    "                                onHorizontalDrag = { change, dragAmount ->\\n"
-    "                                    dragDistance += dragAmount\\n"
-    "                                    change.consume()\\n"
-    "                                },\\n"
-    "                                onDragEnd = {\\n"
-    "                                    val threshold = size.width * 0.13f\\n"
-    "                                    when {\\n"
-    "                                        dragDistance <= -threshold -> selectedTab = (selectedTab + 1).coerceAtMost(4)\\n"
-    "                                        dragDistance >= threshold -> selectedTab = (selectedTab - 1).coerceAtLeast(0)\\n"
-    "                                    }\\n"
-    "                                    dragDistance = 0f\\n"
-    "                                },\\n"
-    "                                onDragCancel = { dragDistance = 0f }\\n"
-    "                            )\\n"
-    "                        }\\n"
-    "                    }\\n"
-    "            ) {\\n"
-    "                AnimatedContent(\\n"
-    "                    targetState = selectedTab,\\n"
-    "                    modifier = Modifier.fillMaxSize(),\\n"
-    "                    transitionSpec = {\\n"
-    "                        val direction = if (targetState >= initialState) 1 else -1\\n"
-    "                        (slideInHorizontally(\\n"
-    "                            animationSpec = tween(durationMillis = 240),\\n"
-    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 7 }\\n"
-    "                        ) + fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith\\n"
-    "                        (slideOutHorizontally(\\n"
-    "                            animationSpec = tween(durationMillis = 210),\\n"
-    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 7 }\\n"
-    "                        ) + fadeOut(animationSpec = tween(durationMillis = 140)))\\n"
-    "                    },\\n"
-    "                    label = \"HyperionTabTransition\"\\n"
-    "                ) { page ->\\n"
+    "            Box(\n"
+    "                modifier = Modifier\n"
+    "                    .fillMaxSize()\n"
+    "                    .padding(innerPadding)\n"
+    "                    .pointerInput(selectedTab) {\n"
+    "                        if (selectedTab in 0..4) {\n"
+    "                            var dragDistance = 0f\n"
+    "                            detectHorizontalDragGestures(\n"
+    "                                onHorizontalDrag = { change, dragAmount ->\n"
+    "                                    dragDistance += dragAmount\n"
+    "                                    change.consume()\n"
+    "                                },\n"
+    "                                onDragEnd = {\n"
+    "                                    val threshold = size.width * 0.13f\n"
+    "                                    when {\n"
+    "                                        dragDistance <= -threshold -> selectedTab = (selectedTab + 1).coerceAtMost(4)\n"
+    "                                        dragDistance >= threshold -> selectedTab = (selectedTab - 1).coerceAtLeast(0)\n"
+    "                                    }\n"
+    "                                    dragDistance = 0f\n"
+    "                                },\n"
+    "                                onDragCancel = { dragDistance = 0f }\n"
+    "                            )\n"
+    "                        }\n"
+    "                    }\n"
+    "            ) {\n"
+    "                AnimatedContent(\n"
+    "                    targetState = selectedTab,\n"
+    "                    modifier = Modifier.fillMaxSize(),\n"
+    "                    transitionSpec = {\n"
+    "                        val direction = if (targetState >= initialState) 1 else -1\n"
+    "                        (slideInHorizontally(\n"
+    "                            animationSpec = tween(durationMillis = 240),\n"
+    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 7 }\n"
+    "                        ) + fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith\n"
+    "                        (slideOutHorizontally(\n"
+    "                            animationSpec = tween(durationMillis = 210),\n"
+    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 7 }\n"
+    "                        ) + fadeOut(animationSpec = tween(durationMillis = 140)))\n"
+    "                    },\n"
+    "                    label = \"HyperionTabTransition\"\n"
+    "                ) { page ->\n"
     "                    when (page) {",
     "install horizontal swipe and animated tab transitions",
 )
 replace_once(
-    "                    7 -> CreditsScreen()\\n"
-    "                }\\n\\n"
+    "                    7 -> CreditsScreen()\n"
+    "                }\n\n"
     "                // ModalBottomSheet for 128-Thread Segment Inspector",
-    "                    7 -> CreditsScreen()\\n"
-    "                    }\\n"
-    "                }\\n\\n"
+    "                    7 -> CreditsScreen()\n"
+    "                    }\n"
+    "                }\n\n"
     "                // ModalBottomSheet for 128-Thread Segment Inspector",
     "close AnimatedContent tab content",
 )
