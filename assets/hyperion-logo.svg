@@ -1,29 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hyperion lightning logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hyperion geometric lightning logo">
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#030817"/>
-      <stop offset=".55" stop-color="#03030B"/>
-      <stop offset="1" stop-color="#06112C"/>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10418F"/>
+      <stop offset=".32" stop-color="#06234A"/>
+      <stop offset=".66" stop-color="#020B18"/>
+      <stop offset="1" stop-color="#000000"/>
     </linearGradient>
-    <linearGradient id="upper" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#00F0E8"/>
-      <stop offset=".48" stop-color="#00BFEF"/>
-      <stop offset="1" stop-color="#087BFF"/>
+    <linearGradient id="upper" x1=".06" y1=".88" x2=".92" y2=".18">
+      <stop offset="0" stop-color="#00DDEB"/>
+      <stop offset=".52" stop-color="#00C7F2"/>
+      <stop offset="1" stop-color="#087BFA"/>
     </linearGradient>
-    <linearGradient id="lower" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1248F5"/>
-      <stop offset=".55" stop-color="#078BFF"/>
-      <stop offset="1" stop-color="#922BEB"/>
+    <linearGradient id="lower" x1=".28" y1="1" x2=".82" y2=".04">
+      <stop offset="0" stop-color="#772CF4"/>
+      <stop offset=".35" stop-color="#0875F8"/>
+      <stop offset=".72" stop-color="#087CFB"/>
+      <stop offset="1" stop-color="#9636E9"/>
     </linearGradient>
-    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3A37F6" stop-opacity="0"/>
-      <stop offset="1" stop-color="#B52CF2" stop-opacity=".85"/>
+    <linearGradient id="facet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1127BD" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#742FEF" stop-opacity=".12"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="94" fill="#000"/>
-  <rect x="53" y="53" width="406" height="406" rx="76" fill="url(#tile)"/>
-  <path d="M120 267 330 107 270 215 403 215 252 267Z" fill="url(#upper)"/>
-  <path d="M252 267 403 215 171 407Z" fill="url(#lower)"/>
-  <path d="M270 215 403 215 252 267Z" fill="url(#violet)"/>
-  <path d="M171 407 252 267 285 256Z" fill="#8A2EF2" opacity=".24"/>
+  <rect width="512" height="512" fill="url(#background)"/>
+  <path d="M156 269 310 69 266 205 364 205Z" fill="url(#upper)"/>
+  <path d="M266 205 364 205 192 443Z" fill="url(#lower)"/>
+  <path d="M266 205 316 205 248 291 228 325Z" fill="url(#facet)"/>
 </svg>
