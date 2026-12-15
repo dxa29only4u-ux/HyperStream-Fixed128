@@ -46,7 +46,6 @@ replace_once(
 )
 replace_once(
     "import androidx.compose.ui.platform.LocalContext\n",
-    "import androidx.compose.ui.input.pointer.consume\n"
     "import androidx.compose.ui.input.pointer.pointerInput\n"
     "import androidx.compose.ui.platform.LocalContext\n",
     "pointer input imports",
