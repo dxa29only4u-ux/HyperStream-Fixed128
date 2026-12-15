@@ -1947,7 +1947,7 @@ patch_file(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt",
     [
         (
-            'text = "Engine Concurrency (Unlocked 1..128 Threads)"',
+            'text = "Engine Concurrency (Unlocked 1..256 Threads)"',
             'text = "Engine Concurrency (1..256 Connections)"',
             1,
             "update concurrency setting heading",
