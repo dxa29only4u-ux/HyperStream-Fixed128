@@ -36,6 +36,10 @@ jobs:
         run: python ../patches/apply_fixed256_buzzheavier.py
         working-directory: source
 
+      - name: Apply Shizuku Enhanced Mode integration
+        run: python ../patches/apply_shizuku_enhanced.py
+        working-directory: source
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
