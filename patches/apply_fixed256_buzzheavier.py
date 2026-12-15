@@ -584,3 +584,470 @@ patch_file(
 )
 
 print("Browser session handoff installed: URL + User-Agent + Referer + Cookie + filename/MIME metadata.")
+
+
+# Dedicated full Browser tab (separate from the media Grabber).
+browser_screen = r'''package com.hyperstream.downloadmanager.ui.screens
+
+import android.annotation.SuppressLint
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.ViewGroup
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.hyperstream.downloadmanager.browser.ExternalDownloadRequest
+import com.hyperstream.downloadmanager.browser.LinkKind
+import com.hyperstream.downloadmanager.browser.LinkParser
+import org.json.JSONArray
+import java.net.URLDecoder
+
+private data class HyperStreamBrowserTab(val id: Int, val url: String, val title: String)
+private const val BROWSER_HOME = "https://www.google.com"
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun BrowserScreen(
+    onDownloadRequest: (ExternalDownloadRequest) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("hyperstream_browser", android.content.Context.MODE_PRIVATE)
+    }
+    val tabs = remember { mutableStateListOf(HyperStreamBrowserTab(1, BROWSER_HOME, "New tab")) }
+    var nextTabId by remember { mutableIntStateOf(2) }
+    var selectedTabId by remember { mutableIntStateOf(1) }
+    val currentTab = tabs.firstOrNull { it.id == selectedTabId } ?: tabs.first()
+    var address by remember(currentTab.id) { mutableStateOf(currentTab.url) }
+    var pageProgress by remember { mutableIntStateOf(100) }
+    var webViewRef by remember(currentTab.id) { mutableStateOf<WebView?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(false) }
+    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+
+    val history = remember {
+        mutableStateListOf<String>().apply {
+            val data = runCatching { JSONArray(prefs.getString("history", "[]")) }.getOrNull()
+            if (data != null) for (i in 0 until data.length()) {
+                data.optString(i).takeIf { it.startsWith("http") }?.let { add(it) }
+            }
+        }
+    }
+    val bookmarks = remember {
+        mutableStateListOf<String>().apply {
+            addAll(prefs.getStringSet("bookmarks", emptySet()).orEmpty().toList())
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        fileChooserCallback?.onReceiveValue(uris.toTypedArray())
+        fileChooserCallback = null
+    }
+
+    fun saveHistory(url: String) {
+        history.remove(url)
+        history.add(0, url)
+        while (history.size > 100) history.removeAt(history.lastIndex)
+        val json = JSONArray()
+        history.forEach { json.put(it) }
+        prefs.edit().putString("history", json.toString()).apply()
+    }
+
+    fun openTab(url: String = BROWSER_HOME) {
+        val id = nextTabId++
+        tabs.add(HyperStreamBrowserTab(id, url, "New tab"))
+        selectedTabId = id
+        address = url
+    }
+
+    fun closeTab(id: Int) {
+        if (tabs.size == 1) {
+            tabs[0] = HyperStreamBrowserTab(tabs[0].id, BROWSER_HOME, "New tab")
+            selectedTabId = tabs[0].id
+            address = BROWSER_HOME
+            webViewRef?.loadUrl(BROWSER_HOME)
+        } else {
+            val oldIndex = tabs.indexOfFirst { it.id == id }
+            tabs.removeAll { it.id == id }
+            if (selectedTabId == id) {
+                val next = tabs[(oldIndex - 1).coerceAtLeast(0).coerceAtMost(tabs.lastIndex)]
+                selectedTabId = next.id
+                address = next.url
+            }
+        }
+    }
+
+    fun navigate(raw: String) {
+        val value = raw.trim()
+        if (value.isBlank()) return
+        val target = when {
+            value.startsWith("https://", true) || value.startsWith("http://", true) -> value
+            value.contains('.') && !value.contains(' ') -> "https://" + value
+            else -> "https://www.google.com/search?q=" + Uri.encode(value)
+        }
+        address = target
+        webViewRef?.loadUrl(target)
+    }
+
+    fun sendDownload(url: String, userAgent: String?, disposition: String?, mimeType: String?, referer: String?) {
+        val nameMatch = Regex("""filename\*=UTF-8''([^;]+)|filename=["']?([^;"']+)""", RegexOption.IGNORE_CASE)
+            .find(disposition.orEmpty())
+        val rawName = nameMatch?.groups?.get(1)?.value ?: nameMatch?.groups?.get(2)?.value
+        val fileName = rawName?.let {
+            runCatching { URLDecoder.decode(it.trim().trim('"', '\''), "UTF-8") }.getOrDefault(it.trim())
+        }
+        val kind = LinkParser.extractDownloadableTarget(url)?.kind
+            ?.takeIf { it == LinkKind.TORRENT_FILE || it == LinkKind.MAGNET }
+            ?: LinkKind.DIRECT_FILE
+        CookieManager.getInstance().flush()
+        onDownloadRequest(
+            ExternalDownloadRequest(
+                url = url,
+                kind = kind,
+                fileName = fileName,
+                mimeType = mimeType,
+                userAgent = userAgent ?: webViewRef?.settings?.userAgentString,
+                referer = referer,
+                cookie = CookieManager.getInstance().getCookie(url),
+                isExternalBrowserHandoff = true
+            )
+        )
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                Surface(
+                    color = if (tab.id == selectedTabId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.clickable {
+                        selectedTabId = tab.id
+                        address = tab.url
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp, end = 3.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(tab.title.take(17), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        IconButton(onClick = { closeTab(tab.id) }, modifier = Modifier.size(22.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Close tab", modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            }
+            IconButton(onClick = { openTab() }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "New tab")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            IconButton(onClick = { if (webViewRef?.canGoBack() == true) webViewRef?.goBack() }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            IconButton(onClick = { if (webViewRef?.canGoForward() == true) webViewRef?.goForward() }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward")
+            }
+            IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Refresh, contentDescription = "Reload")
+            }
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
+                placeholder = { Text("Search or enter address") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { navigate(address) }),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(50.dp)
+            )
+            IconButton(onClick = { navigate(address) }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Search, contentDescription = "Go")
+            }
+            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Browser menu")
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(text = { Text("New tab") }, onClick = { openTab(); menuExpanded = false })
+                DropdownMenuItem(text = { Text("Add bookmark") }, onClick = {
+                    if (currentTab.url !in bookmarks) bookmarks.add(0, currentTab.url)
+                    prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
+                    menuExpanded = false
+                })
+                DropdownMenuItem(text = { Text("Bookmarks (" + bookmarks.size + ")") }, onClick = {
+                    showBookmarks = true
+                    menuExpanded = false
+                })
+                DropdownMenuItem(text = { Text("History (" + history.size + ")") }, onClick = {
+                    showHistory = true
+                    menuExpanded = false
+                })
+                DropdownMenuItem(text = { Text(if (desktopMode) "Use mobile site" else "Request desktop site") }, onClick = {
+                    desktopMode = !desktopMode
+                    webViewRef?.settings?.userAgentString = if (desktopMode) {
+                        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                    } else WebSettings.getDefaultUserAgent(context)
+                    webViewRef?.reload()
+                    menuExpanded = false
+                })
+                DropdownMenuItem(text = { Text("Close current tab") }, onClick = {
+                    closeTab(selectedTabId)
+                    menuExpanded = false
+                })
+            }
+        }
+
+        if (pageProgress in 1..99) {
+            LinearProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.fillMaxWidth())
+        }
+
+        key(currentTab.id) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            databaseEnabled = true
+                            javaScriptCanOpenWindowsAutomatically = true
+                            setSupportMultipleWindows(false)
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            setSupportZoom(true)
+                            mediaPlaybackRequiresUserGesture = true
+                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        }
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                pageProgress = newProgress
+                            }
+                            override fun onReceivedTitle(view: WebView?, title: String?) {
+                                if (!title.isNullOrBlank()) {
+                                    val index = tabs.indexOfFirst { it.id == currentTab.id }
+                                    if (index >= 0) tabs[index] = tabs[index].copy(title = title)
+                                }
+                            }
+                            override fun onShowFileChooser(
+                                webView: WebView?,
+                                callback: ValueCallback<Array<Uri>>?,
+                                params: FileChooserParams?
+                            ): Boolean {
+                                fileChooserCallback?.onReceiveValue(null)
+                                fileChooserCallback = callback
+                                filePicker.launch(arrayOf("*/*"))
+                                return true
+                            }
+                        }
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase() ?: return false
+                                return scheme != "http" && scheme != "https" && scheme != "about" && scheme != "blob"
+                            }
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                if (!url.isNullOrBlank()) {
+                                    address = url
+                                    val index = tabs.indexOfFirst { it.id == currentTab.id }
+                                    if (index >= 0) {
+                                        tabs[index] = tabs[index].copy(
+                                            url = url,
+                                            title = view?.title?.takeIf { it.isNotBlank() }
+                                                ?: url.substringAfter("://").substringBefore("/")
+                                        )
+                                    }
+                                    saveHistory(url)
+                                }
+                            }
+                        }
+                        setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                            sendDownload(url, userAgent, contentDisposition, mimeType, this.url)
+                        }
+                        webViewRef = this
+                        loadUrl(currentTab.url)
+                    }
+                },
+                update = { view ->
+                    if (view.url != currentTab.url && currentTab.url.startsWith("http")) view.loadUrl(currentTab.url)
+                    webViewRef = view
+                }
+            )
+        }
+    }
+
+    if (showHistory) {
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            title = { Text("Browser history") },
+            text = {
+                Column {
+                    history.take(20).forEach { item ->
+                        TextButton(onClick = {
+                            address = item
+                            webViewRef?.loadUrl(item)
+                            showHistory = false
+                        }) { Text(item.take(55), maxLines = 1) }
+                    }
+                    if (history.isEmpty()) Text("No history yet")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } }
+        )
+    }
+    if (showBookmarks) {
+        AlertDialog(
+            onDismissRequest = { showBookmarks = false },
+            title = { Text("Bookmarks") },
+            text = {
+                Column {
+                    bookmarks.forEach { item ->
+                        TextButton(onClick = {
+                            address = item
+                            webViewRef?.loadUrl(item)
+                            showBookmarks = false
+                        }) { Text(item.take(55), maxLines = 1) }
+                    }
+                    if (bookmarks.isEmpty()) Text("No bookmarks yet")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBookmarks = false }) { Text("Close") } }
+        )
+    }
+}
+'''
+browser_path = Path("android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt")
+browser_path.parent.mkdir(parents=True, exist_ok=True)
+browser_path.write_text(browser_screen, encoding="utf-8")
+print("Created BrowserScreen.kt.")
+
+app = "android/app/src/main/java/com/hyperstream/downloadmanager/ui/HyperStreamApp.kt"
+patch_file(
+    app,
+    [
+        (
+            "import com.hyperstream.downloadmanager.ui.screens.GrabberScreen",
+            "import com.hyperstream.downloadmanager.ui.screens.GrabberScreen\nimport com.hyperstream.downloadmanager.ui.screens.BrowserScreen",
+            1,
+            "import dedicated browser screen",
+        ),
+        (
+            'text = "128-Thread Download Manager"',
+            'text = "256-Worker Download Manager"',
+            1,
+            "update engine label",
+        ),
+        (
+            '''                            NavigationBarItem(
+                                selected = selectedTab == 5,
+                                onClick = { selectedTab = 5 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                label = { Text("Settings", maxLines = 1, fontSize = 10.sp) }
+                            )''',
+            '''                            NavigationBarItem(
+                                selected = selectedTab == 5,
+                                onClick = { selectedTab = 5 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                label = { Text("Settings", maxLines = 1, fontSize = 10.sp) }
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 6,
+                                onClick = { selectedTab = 6 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Language, contentDescription = null) },
+                                label = { Text("Browser", maxLines = 1, fontSize = 10.sp) }
+                            )''',
+            1,
+            "add Browser bottom navigation tab",
+        ),
+        (
+            "onOpenCredits = { selectedTab = 6 }",
+            "onOpenCredits = { selectedTab = 7 }",
+            1,
+            "move Credits behind Browser tab",
+        ),
+        (
+            "                    6 -> CreditsScreen()",
+            '''                    6 -> BrowserScreen(
+                        onDownloadRequest = { request ->
+                            repository.setPendingExternalDownload(request)
+                        }
+                    )
+                    7 -> CreditsScreen()''',
+            1,
+            "route Browser tab downloads into native download sheet",
+        ),
+    ],
+)
+print("Connected Browser tab to navigation and native download sheet.")
