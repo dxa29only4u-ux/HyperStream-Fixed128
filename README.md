@@ -22,7 +22,7 @@ The workflow checks out the Android source, applies the project patches, runs th
 
 ## Compatibility
 
-The displayed app name and launcher icon are branded as **Hyperion**. The Android application ID remains `com.hyperstream.downloadmanager` intentionally, so an existing installation using that package can be upgraded without changing its identity.
+The displayed app name and launcher icon are branded as **Hyperion**. Hyperion uses the distinct Android application ID `com.hyperion.downloadmanager`, so it installs alongside the upstream HyperStream app instead of replacing it. The internal Kotlin namespace remains `com.hyperstream.downloadmanager` for native/JNI compatibility.
 
 ## Upstream and attribution
 
