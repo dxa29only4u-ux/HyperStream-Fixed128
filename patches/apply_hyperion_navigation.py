@@ -19,12 +19,18 @@ def replace_once(old: str, new: str, label: str) -> None:
     print(f"Applied {label}")
 
 
-# Required icons and layout modifier.
+# Required layout and icon imports.
 replace_once(
     "import androidx.compose.foundation.layout.fillMaxWidth\n",
     "import androidx.compose.foundation.layout.fillMaxWidth\n"
     "import androidx.compose.foundation.layout.height\n",
     "import height modifier",
+)
+replace_once(
+    "import androidx.compose.foundation.shape.RoundedCornerShape\n",
+    "import androidx.compose.foundation.shape.CircleShape\n"
+    "import androidx.compose.foundation.shape.RoundedCornerShape\n",
+    "import circular selection shape",
 )
 replace_once(
     "import androidx.compose.material.icons.filled.Grain\n",
@@ -40,6 +46,71 @@ replace_once(
     "import androidx.compose.material.icons.filled.Shield\n",
     "science and shield icons",
 )
+replace_once(
+    "import androidx.compose.ui.graphics.Color\n",
+    "import androidx.compose.ui.graphics.Color\n"
+    "import androidx.compose.ui.graphics.vector.ImageVector\n",
+    "ImageVector import",
+)
+
+# Add a reusable icon-only pill item outside the main screen composable.
+helper_marker = "\n@Composable\nfun HyperStreamApp("
+helper = r'''
+
+@Composable
+private fun HyperionPillNavigationItem(
+    modifier: Modifier,
+    selected: Boolean,
+    icon: ImageVector,
+    contentDescription: String,
+    badgeCount: Int = 0,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(68.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
+            } else {
+                Color.Transparent
+            },
+            modifier = Modifier.size(56.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                BadgedBox(
+                    badge = {
+                        if (badgeCount > 0) {
+                            Badge(containerColor = Color(0xFFE05A50)) {
+                                Text(
+                                    badgeCount.coerceAtMost(99).toString(),
+                                    color = Color.White,
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = if (selected) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(27.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+'''
+if source.count(helper_marker) != 1:
+    raise SystemExit("Could not locate HyperStreamApp composable for navigation helper")
+source = source.replace(helper_marker, helper + helper_marker, 1)
 
 # The notification shortcut in the top app bar follows its new tab index.
 replace_once(
@@ -71,7 +142,7 @@ replace_once(
     "tools sub-tab state",
 )
 
-# Replace the old six-item Material NavigationBar with the five-icon floating pill.
+# Five evenly spaced, icon-only destinations in a floating rounded pill.
 bottom_start = source.find("            bottomBar = {\n")
 bottom_end = source.find("        ) { innerPadding ->", bottom_start)
 if bottom_start < 0 or bottom_end < 0:
@@ -94,7 +165,7 @@ new_bottom = r'''            bottomBar = {
                         .padding(horizontal = 18.dp, vertical = 8.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(38.dp),
+                        shape = RoundedCornerShape(40.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
                         shadowElevation = 10.dp,
                         border = BorderStroke(
@@ -110,119 +181,42 @@ new_bottom = r'''            bottomBar = {
                                 .padding(horizontal = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            @Composable
-                            fun PillItem(
-                                selected: Boolean,
-                                description: String,
-                                onClick: () -> Unit,
-                                icon: @Composable () -> Unit
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(68.dp)
-                                        .clickable(onClick = onClick),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                        modifier = Modifier.size(56.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            icon()
-                                        }
-                                    }
-                                }
-                            }
-
-                            PillItem(
+                            HyperionPillNavigationItem(
+                                modifier = Modifier.weight(1f),
                                 selected = selectedTab == 0,
-                                description = "Home",
+                                icon = Icons.Default.Home,
+                                contentDescription = "Downloads",
                                 onClick = { selectedTab = 0 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Home,
-                                    contentDescription = "Downloads",
-                                    tint = if (selectedTab == 0) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(27.dp)
-                                )
-                            }
-
-                            PillItem(
+                            )
+                            HyperionPillNavigationItem(
+                                modifier = Modifier.weight(1f),
                                 selected = selectedTab == 1,
-                                description = "Notifications",
+                                icon = Icons.Default.Shield,
+                                contentDescription = "Notifications",
+                                badgeCount = badgeCount,
                                 onClick = { selectedTab = 1 }
-                            ) {
-                                BadgedBox(
-                                    badge = {
-                                        if (badgeCount > 0) {
-                                            Badge(containerColor = Color(0xFFE05A50)) {
-                                                Text(
-                                                    badgeCount.coerceAtMost(99).toString(),
-                                                    color = Color.White,
-                                                    fontSize = 10.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Shield,
-                                        contentDescription = "Notifications",
-                                        tint = if (selectedTab == 1) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(27.dp)
-                                    )
-                                }
-                            }
-
-                            PillItem(
+                            )
+                            HyperionPillNavigationItem(
+                                modifier = Modifier.weight(1f),
                                 selected = selectedTab == 2,
-                                description = "Grabber",
+                                icon = Icons.Default.Layers,
+                                contentDescription = "Grabber",
                                 onClick = { selectedTab = 2 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Layers,
-                                    contentDescription = "Grabber",
-                                    tint = if (selectedTab == 2) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(27.dp)
-                                )
-                            }
-
-                            PillItem(
+                            )
+                            HyperionPillNavigationItem(
+                                modifier = Modifier.weight(1f),
                                 selected = selectedTab == 3,
-                                description = "Tools",
+                                icon = Icons.Default.Science,
+                                contentDescription = "Tools",
                                 onClick = { selectedTab = 3 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Science,
-                                    contentDescription = "Tools",
-                                    tint = if (selectedTab == 3) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(27.dp)
-                                )
-                            }
-
-                            PillItem(
+                            )
+                            HyperionPillNavigationItem(
+                                modifier = Modifier.weight(1f),
                                 selected = selectedTab == 4,
-                                description = "Settings",
+                                icon = Icons.Default.Settings,
+                                contentDescription = "Settings",
                                 onClick = { selectedTab = 4 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Settings,
-                                    contentDescription = "Settings",
-                                    tint = if (selectedTab == 4) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(27.dp)
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -230,7 +224,7 @@ new_bottom = r'''            bottomBar = {
 '''
 source = source[:bottom_start] + new_bottom + source[bottom_end:]
 
-# Reorder the original screen destinations and combine Torrents/RSS + Scheduler.
+# Reorder the existing tab destinations and combine Torrents/RSS + Scheduler.
 case_start = source.find("                    1 -> GrabberScreen(")
 case_end_marker = "                    6 -> CreditsScreen()"
 case_end_pos = source.find(case_end_marker, case_start)
