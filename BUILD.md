@@ -8,9 +8,10 @@ The recommended build path is the GitHub Actions workflow in `.github/workflows/
 2. Applies the configurable 1–256 connection patch and Buzzheavier in-app browser resolver.
 3. Applies Shizuku Enhanced Mode integration.
 4. Applies Hyperion app branding, including the launcher icon, app label, and user-facing product name.
+5. Applies the five-item floating bottom navigation and Tools sub-tabs for Torrents/RSS and Scheduler.
 5. Installs JDK 21 and the Rust nightly toolchain with the Android ARM64 target.
-6. Runs the Rust Android FFI tests, builds the ARM64 native library, and assembles the release APK.
-7. Uploads the APK as the `Hyperion-arm64` workflow artifact.
+7. Runs the Rust Android FFI tests, builds the ARM64 native library, and assembles the release APK.
+8. Uploads the APK as the `Hyperion-arm64` workflow artifact.
 
 ## Run a build
 
