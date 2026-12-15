@@ -5,20 +5,25 @@ The recommended build path is the GitHub Actions workflow in `.github/workflows/
 ## What the workflow does
 
 1. Checks out this repository and the upstream `djsusmith/hyperstream-android` source.
-2. Applies the Fixed128 engine, scheduler, planner, and Android UI patches in `patches/apply_fixed128.py`.
-3. Installs JDK 21 and the Rust nightly toolchain with the Android ARM64 target.
-4. Runs the Rust Android FFI tests, including the Fixed128 connection-count regression test.
-5. Builds the ARM64 native library with cargo-ndk.
-6. Assembles the Android release APK and uploads the APK as a workflow artifact.
+2. Applies the configurable 1–256 connection ceiling and Buzzheavier browser integration.
+3. Applies the official Shizuku API / UserService integration.
+4. Adds the optional Adaptive Engine setting to the Android UI, persisted settings, native controller, and Rust download scheduler.
+5. Runs the Rust tests for `mdm-engine` and `mdm-android-ffi`.
+6. Builds the ARM64 native library with `cargo-ndk`.
+7. Assembles the Android release APK and uploads the APK as a workflow artifact.
 
 ## Run a build
 
-Open the repository's **Actions** tab, select **HyperStream Fixed128 Android Build**, then choose **Run workflow**. Download the artifact named `HyperStream-Fixed128-arm64` after the run succeeds.
+Open the repository's **Actions** tab, select **HyperStream 256-Ceiling + Buzzheavier + Adaptive Engine Android Build**, then choose **Run workflow**. Download the artifact named `HyperStream-AdaptiveEngine-arm64` after the run succeeds.
 
-## Important behavior and limitations
+## Adaptive Engine behavior
 
-The engine requests 128 workers for segmented transfers regardless of the user's saved connection setting, learned per-host caps, or the normal file-size worker heuristic. The planner split threshold is reduced to one byte. The Android UI displays 128 as fixed.
+Adaptive Engine is OFF by default. When enabled, new downloads start with up to 4 workers and may add up to 4 workers every 500 ms while existing workers are receiving data. It stops ramping at the effective limit established by the configured connection count, file size, and learned host cap.
 
-This does not make every URL capable of 128 simultaneous network connections. A server that does not support byte ranges must remain on one stream to avoid corrupting the file. Unknown-size streams cannot be split safely, and a POST waits until range support is confirmed. Servers and intermediaries may reject, throttle, or serialize excess range requests. Such remote behavior cannot be overridden by a client patch.
+When disabled, the original worker startup behavior is retained. The switch affects newly started downloads; active downloads keep the options captured when they started.
 
-The workflow tracks upstream `main`. If upstream changes the targeted source anchors or Android build layout, the patch deliberately fails rather than silently modifying a different implementation.
+The engine continues to validate HTTP Range support, waits for POST range confirmation, and uses its existing retry/resume and slow-worker balancing behavior. It cannot override remote server or CDN connection limits.
+
+## Upstream tracking
+
+The workflow tracks upstream `main`. If upstream changes a source anchor or Android build layout used by a patch, the patch deliberately fails rather than silently modifying a different implementation.
