@@ -1,33 +1,31 @@
-# HyperStream Fixed256 + Buzzheavier (experimental)
+<p align="center">
+  <img src="assets/hyperion-logo.svg" alt="Hyperion logo" width="164">
+</p>
 
-This repository builds an Android ARM64 HyperStream variant that requests the full **256-worker** connection ceiling for segmented downloads.
+<h1 align="center">Hyperion</h1>
+<p align="center">Android Download Manager · ARM64</p>
 
-## What Fixed256 changes
+Hyperion is a customized Android download manager build focused on configurable parallel downloads, browser handoff, and Shizuku integration.
 
-- Forces the engine's effective connection setting to 256, regardless of the saved slider value.
-- Removes the learned per-host connection cap from the scheduler.
-- Removes the file-size-based initial worker cap.
-- Lowers the planner split threshold to 1 byte so small files are not held back by the normal split-size setting.
-- Sets the Android UI to show 256 as fixed rather than presenting a misleading adjustable value.
+## Features
 
-## Buzzheavier link handling
-
-The in-app Grabber browser detects Buzzheavier pages and requests the page's own `hx-get` download endpoint with the browser session, `HX-Request`, and `HX-Current-URL` headers. It reads the `HX-Redirect` response header and passes the complete signed URL (including its query token) to the native downloader. If Buzzheavier or Cloudflare returns a challenge, complete it in the in-app browser and retry; the patch does not bypass challenges.
-
-## Protocol limits still apply
-
-Fixed256 launches up to 256 worker tasks when a download can be segmented. It cannot guarantee 256 active network connections in every situation:
-
-- A server that ignores HTTP Range requests must use one stream; parallel ranges would duplicate or corrupt the file.
-- A stream with unknown total size cannot be safely divided into byte ranges.
-- A form POST waits until the server proves range support before starting additional requests.
-- A server, proxy, or CDN can reject, throttle, or serialize excess connections. The build does not bypass remote server limits.
-- Files smaller than 256 bytes cannot supply 256 non-empty byte ranges.
-
-This patch intentionally keeps HyperStream's range validation and single-stream fallback so the downloaded file remains correct. Forcing 256 requests against a server that refuses them can make a download fail or run slower; it does not create additional bandwidth.
+- **1–256 connections:** choose a connection count for the default setting and individual downloads. The actual number of active connections depends on range support, file size, and server/CDN limits.
+- **Buzzheavier browser handoff:** the in-app browser resolves the page's own download endpoint and passes the resulting signed URL to the native downloader. Complete any site or Cloudflare challenge in the browser before retrying.
+- **Shizuku Enhanced Mode:** optional integration for supported Shizuku-backed operations.
+- **ARM64 build:** the current workflow assembles the Android ARM64 release APK.
 
 ## Build
 
-Open **Actions → HyperStream Fixed256 + Buzzheavier Android Build → Run workflow**. The workflow checks out upstream HyperStream Android, applies the checked source and UI patches, runs the Rust Android FFI tests, builds the ARM64 native library, assembles the release APK, and uploads it as a workflow artifact.
+Open **Actions → Hyperion Android Build → Run workflow**. After a successful run, download the **Hyperion-arm64** artifact.
 
-Upstream project: https://github.com/djsusmith/hyperstream-android
+The workflow checks out the Android source, applies the project patches, runs the native Android FFI tests, builds the ARM64 library, and assembles the APK.
+
+## Compatibility
+
+The displayed app name and launcher icon are branded as **Hyperion**. The Android application ID remains `com.hyperstream.downloadmanager` intentionally, so an existing installation using that package can be upgraded without changing its identity.
+
+## Upstream and attribution
+
+Hyperion's Android application layer is built on the open-source project [djsusmith/hyperstream-android](https://github.com/djsusmith/hyperstream-android), which in turn incorporates [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager). Retain and follow the upstream license and attribution requirements when redistributing builds.
+
+The Adaptive Engine experiment is not included.

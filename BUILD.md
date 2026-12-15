@@ -1,24 +1,33 @@
-# Build instructions
+# Hyperion Android Build
 
 The recommended build path is the GitHub Actions workflow in `.github/workflows/android-build.yml`.
 
 ## What the workflow does
 
-1. Checks out this repository and the upstream `djsusmith/hyperstream-android` source.
-2. Applies the Fixed128 engine, scheduler, planner, and Android UI patches in `patches/apply_fixed128.py`.
-3. Installs JDK 21 and the Rust nightly toolchain with the Android ARM64 target.
-4. Runs the Rust Android FFI tests, including the Fixed128 connection-count regression test.
-5. Builds the ARM64 native library with cargo-ndk.
-6. Assembles the Android release APK and uploads the APK as a workflow artifact.
+1. Checks out this Hyperion build-configuration repository and the upstream Android source.
+2. Applies the configurable 1–256 connection patch and Buzzheavier in-app browser resolver.
+3. Applies Shizuku Enhanced Mode integration.
+4. Applies Hyperion app branding, including the launcher icon, app label, and user-facing product name.
+5. Installs JDK 21 and the Rust nightly toolchain with the Android ARM64 target.
+6. Runs the Rust Android FFI tests, builds the ARM64 native library, and assembles the release APK.
+7. Uploads the APK as the `Hyperion-arm64` workflow artifact.
 
 ## Run a build
 
-Open the repository's **Actions** tab, select **HyperStream Fixed128 Android Build**, then choose **Run workflow**. Download the artifact named `HyperStream-Fixed128-arm64` after the run succeeds.
+Open **Actions → Hyperion Android Build → Run workflow**. Download the `Hyperion-arm64` artifact after the workflow completes successfully.
 
-## Important behavior and limitations
+## Connection behavior
 
-The engine requests 128 workers for segmented transfers regardless of the user's saved connection setting, learned per-host caps, or the normal file-size worker heuristic. The planner split threshold is reduced to one byte. The Android UI displays 128 as fixed.
+The Android UI allows the user to select a value from 1 through 256 for the default connection setting and per-download connection count. The engine can only open parallel ranges when the remote server supports byte-range requests and the file can be divided safely. Servers, proxies, CDNs, and file size may reduce the number of connections that actually run.
 
-This does not make every URL capable of 128 simultaneous network connections. A server that does not support byte ranges must remain on one stream to avoid corrupting the file. Unknown-size streams cannot be split safely, and a POST waits until range support is confirmed. Servers and intermediaries may reject, throttle, or serialize excess range requests. Such remote behavior cannot be overridden by a client patch.
+## Branding and compatibility
 
-The workflow tracks upstream `main`. If upstream changes the targeted source anchors or Android build layout, the patch deliberately fails rather than silently modifying a different implementation.
+The build applies the selected geometric lightning logo with a cyan-to-electric-blue gradient and restrained violet accent on a flat near-black background. The app label is **Hyperion**.
+
+The application ID and Kotlin namespace remain `com.hyperstream.downloadmanager` to preserve compatibility with existing installations. Internal package names and persisted identifiers are not renamed.
+
+## Source tracking
+
+The workflow checks out upstream `main`. If upstream changes a source anchor required by one of the patches, the build script stops instead of silently applying a partial or misplaced modification.
+
+The Adaptive Engine experiment is intentionally excluded.

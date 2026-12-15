@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hyperion lightning logo">
+  <defs>
+    <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00E8E5"/>
+      <stop offset=".52" stop-color="#0782FF"/>
+      <stop offset=".84" stop-color="#3157F5"/>
+      <stop offset="1" stop-color="#7936F2"/>
+    </linearGradient>
+    <linearGradient id="facet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#087BFF" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#8738F4" stop-opacity=".52"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="92" fill="#03030B"/>
+  <path d="M348 68 85 269 269 249 149 445 316 311 441 204 275 203Z" fill="url(#bolt)"/>
+  <path d="M269 249 149 445 316 311 275 203Z" fill="url(#facet)"/>
+</svg>
