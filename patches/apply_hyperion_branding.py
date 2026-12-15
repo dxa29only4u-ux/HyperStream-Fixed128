@@ -30,7 +30,7 @@ def rebrand_visible_strings(path: str) -> None:
         # "Creator: ${HyperStreamCredits.CREATOR_NAME}" must still reference
         # the upstream HyperStreamCredits object.
         return re.sub(
-            r'(\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*)|HyperStream',
+            r'(\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*)|HyperStream',
             lambda part: part.group(1) if part.group(1) is not None else "Hyperion",
             match.group(0),
         )
