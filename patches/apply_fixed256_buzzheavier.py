@@ -1191,3 +1191,323 @@ patch_file(
     ],
 )
 print("Browser now occupies the full app content area without the app header or bottom tab bar.")
+
+
+# Expose actual engine connection telemetry to Android instead of presenting
+# planner segments as live network workers.
+patch_file(
+    "upstream/crates/android-ffi/src/models.rs",
+    [
+        (
+            """#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DownloadItemDto {""",
+            """#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WorkerDto {
+    pub id: u32,
+    pub downloaded_bytes: u64,
+    pub status: String,
+    pub active: bool,
+    pub speed_bps: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DownloadItemDto {""",
+            1,
+            "add actual worker telemetry DTO",
+        ),
+        (
+            """    pub segments: Vec<SegmentDto>,
+    #[serde(default)]
+    pub user_agent: Option<String>,""",
+            """    pub segments: Vec<SegmentDto>,
+    #[serde(default)]
+    pub workers: Vec<WorkerDto>,
+    #[serde(default)]
+    pub user_agent: Option<String>,""",
+            1,
+            "add backward-compatible worker list to download DTO",
+        ),
+    ],
+)
+
+patch_file(
+    "upstream/crates/android-ffi/src/controller.rs",
+    [
+        (
+            """    AppSnapshotDto, DebridAccountDto, DownloadItemDto, QueueDto, RssFeedRuleDto, SegmentDto,
+    SettingsDto, TorrentItemDto,""",
+            """    AppSnapshotDto, DebridAccountDto, DownloadItemDto, QueueDto, RssFeedRuleDto, SegmentDto,
+    SettingsDto, TorrentItemDto, WorkerDto,""",
+            1,
+            "import worker DTO",
+        ),
+        (
+            """                    error_message: None,
+                    segments,
+                    user_agent,""",
+            """                    error_message: None,
+                    segments,
+                    workers: Vec::new(),
+                    user_agent,""",
+            1,
+            "initialize worker telemetry for new downloads",
+        ),
+        (
+            """                        let receiving_count = snap
+                            .connections
+                            .iter()""",
+            """                        d.workers = snap
+                            .connections
+                            .iter()
+                            .map(|worker| {
+                                let (status, active) = match &worker.status {
+                                    mdm_engine::download::ConnStatus::Connecting => ("Connecting", true),
+                                    mdm_engine::download::ConnStatus::Receiving => ("Receiving", true),
+                                    mdm_engine::download::ConnStatus::Retrying(_) => ("Retrying", false),
+                                    mdm_engine::download::ConnStatus::Finished => ("Finished", false),
+                                    mdm_engine::download::ConnStatus::Failed(_) => ("Failed", false),
+                                    mdm_engine::download::ConnStatus::Retired { .. } => ("Retired", false),
+                                };
+                                WorkerDto {
+                                    id: worker.id,
+                                    downloaded_bytes: worker.downloaded,
+                                    status: status.to_string(),
+                                    active,
+                                    speed_bps: worker.speed,
+                                }
+                            })
+                            .collect();
+                        let receiving_count = snap
+                            .connections
+                            .iter()""",
+            1,
+            "capture real connection IDs statuses byte counts and speeds",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmModels.kt",
+    [
+        (
+            """@Serializable
+data class DownloadItemUi(""",
+            """@Serializable
+data class WorkerUi(
+    val id: Int = 0,
+    @SerialName("downloaded_bytes") val downloadedBytes: Long = 0L,
+    val status: String = "Connecting",
+    val active: Boolean = false,
+    @SerialName("speed_bps") val speedBps: Long = 0L
+)
+
+@Serializable
+data class DownloadItemUi(""",
+            1,
+            "add Kotlin live worker model",
+        ),
+        (
+            """    val segments: List<SegmentUi> = emptyList()
+) {""",
+            """    val segments: List<SegmentUi> = emptyList(),
+    val workers: List<WorkerUi> = emptyList()
+) {""",
+            1,
+            "decode worker telemetry in Android state",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/ProgressInspectorSheet.kt",
+    [
+        (
+            "import androidx.compose.foundation.BorderStroke",
+            "import androidx.compose.foundation.BorderStroke\nimport androidx.compose.foundation.Canvas",
+            1,
+            "import connection map Canvas",
+        ),
+        (
+            "import androidx.compose.ui.geometry.Offset",
+            "import androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.geometry.Size",
+            1,
+            "import connection map drawing size",
+        ),
+        (
+            """                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val displaySegs = item.segments.take(16)
+                        if (displaySegs.isEmpty()) {
+                            val blocks = item.maxConnections.coerceIn(4, 16)
+                            for (i in 0 until blocks) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(22.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (item.status == "Completed") MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                )
+                            }
+                        } else {
+                            displaySegs.forEach { seg ->
+                                val segDone = seg.end > 0 && seg.pos >= seg.end
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(22.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            when {
+                                                segDone -> MaterialTheme.colorScheme.primary
+                                                seg.active -> Color(0xFF38BDF8)
+                                                else -> MaterialTheme.colorScheme.outlineVariant
+                                            }
+                                        )
+                                )
+                            }
+                        }
+                    }""",
+            """                    val workerMap = item.workers.associateBy { it.id }
+                    val mapCells = maxOf(item.maxConnections, item.segments.size, item.workers.size)
+                        .coerceIn(1, 256)
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                    ) {
+                        val cellWidth = size.width / mapCells.toFloat()
+                        val gap = if (mapCells > 64) 0.8f else 1.5f
+                        for (index in 0 until mapCells) {
+                            val worker = workerMap[index]
+                            val segment = item.segments.getOrNull(index)
+                            val color = when {
+                                worker?.active == true -> Color(0xFF38BDF8)
+                                worker?.status == "Finished" -> MaterialTheme.colorScheme.primary
+                                worker != null -> MaterialTheme.colorScheme.outlineVariant
+                                segment != null && segment.end > 0 && segment.pos >= segment.end ->
+                                    MaterialTheme.colorScheme.primary
+                                segment?.active == true -> Color(0xFF38BDF8)
+                                item.status == "Completed" -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            }
+                            drawRect(
+                                color = color,
+                                topLeft = Offset(index * cellWidth, 0f),
+                                size = Size((cellWidth - gap).coerceAtLeast(0.5f), size.height)
+                            )
+                        }
+                    }""",
+            1,
+            "render every worker in the connection map",
+        ),
+        (
+            """            // Per-Connection Workers (up to 32 shown)
+            Text(
+                text = "Worker Connections (${item.activeConnections} Active / ${item.maxConnections} Max)",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 160.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(item.segments.take(32), key = { it.index }) { seg ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val rangeText = if (seg.end > 0) {
+                            "Conn #${seg.index + 1} [${formatBytes(seg.pos)} → ${formatBytes(seg.end)}]"
+                        } else {
+                            "Conn #${seg.index + 1} [Awaiting range probe]"
+                        }
+                        Text(
+                            text = rangeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val statusText = when {
+                            seg.active -> formatSpeed(seg.speedBps)
+                            seg.end > 0 && seg.pos >= seg.end -> "Finished"
+                            item.status == "Downloading" -> "Connecting..."
+                            else -> item.status
+                        }
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (seg.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            fontWeight = if (seg.active) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+            }""",
+            """            // Live engine workers. This list is scrollable and is not capped at 32.
+            Text(
+                text = "Worker Connections (${item.activeConnections} Active / ${item.maxConnections} Max)",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            val orderedWorkers = item.workers.sortedBy { it.id }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (orderedWorkers.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Waiting for live worker telemetry…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    items(orderedWorkers, key = { "worker-" + it.id }) { worker ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Conn #" + (worker.id + 1) + " · " + worker.status,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (worker.active) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (worker.active) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = "Received " + formatBytes(worker.downloadedBytes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                            Text(
+                                text = formatSpeed(worker.speedBps),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (worker.active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline,
+                                fontWeight = if (worker.active) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }""",
+            1,
+            "show every actual engine worker with its state bytes and speed",
+        ),
+    ],
+)
+print("Added full 256-cell connection map and uncapped scrollable live worker list backed by engine connection telemetry.")
