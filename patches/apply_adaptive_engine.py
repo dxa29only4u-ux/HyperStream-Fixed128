@@ -24,7 +24,7 @@ def replace_exact(path: str, old: str, new: str, *, count: int = 1, label: str) 
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmModels.kt",
     '''data class SettingsUi(
-    @SerialName("max_connections") val maxConnections: Int = 32,
+    @SerialName("max_connections") val maxConnections: Int = 128,
     @SerialName("min_split_kb") val minSplitKb: Int = 64,''',
     '''data class SettingsUi(
     @SerialName("max_connections") val maxConnections: Int = 32,
@@ -112,7 +112,7 @@ replace_exact(
 replace_exact(
     "upstream/crates/android-ffi/src/models.rs",
     '''        Self {
-            max_connections: 32,
+            max_connections: 128,
             min_split_kb: 64,''',
     '''        Self {
             max_connections: 32,
