@@ -1092,3 +1092,102 @@ patch_file(
     ],
 )
 print("Browser navigation race fixed: requested URLs are stored per tab and are no longer overwritten by AndroidView recomposition.")
+
+
+# Browser fullscreen layout + native Android Back handling.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt",
+    [
+        (
+            "import androidx.activity.compose.rememberLauncherForActivityResult",
+            "import androidx.activity.compose.BackHandler\nimport androidx.activity.compose.rememberLauncherForActivityResult",
+            1,
+            "import Android back handler",
+        ),
+        (
+            """fun BrowserScreen(
+    onDownloadRequest: (ExternalDownloadRequest) -> Unit,
+    modifier: Modifier = Modifier
+) {""",
+            """fun BrowserScreen(
+    onDownloadRequest: (ExternalDownloadRequest) -> Unit,
+    onExitBrowser: () -> Unit,
+    modifier: Modifier = Modifier
+) {""",
+            1,
+            "add browser exit callback",
+        ),
+        (
+            """    Column(modifier = modifier.fillMaxSize()) {""",
+            """    BackHandler(enabled = true) {
+        val activeWebView = webViewRef
+        when {
+            activeWebView?.canGoBack() == true -> activeWebView.goBack()
+            tabs.size > 1 -> closeTab(selectedTabId)
+            else -> onExitBrowser()
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {""",
+            1,
+            "route phone back button through browser history",
+        ),
+    ],
+)
+print("Android Back now navigates WebView history, then closes extra tabs, then exits Browser.")
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/HyperStreamApp.kt",
+    [
+        (
+            """            topBar = {
+                TopAppBar(""",
+            """            topBar = {
+                if (selectedTab != 6) {
+                TopAppBar(""",
+            1,
+            "hide app top bar in Browser",
+        ),
+        (
+            """                )
+            },
+            bottomBar = {
+                // PDM-style Floating Pill Bottom Navigation Bar""",
+            """                )
+                }
+            },
+            bottomBar = {
+                if (selectedTab != 6) {
+                // PDM-style Floating Pill Bottom Navigation Bar""",
+            1,
+            "close top bar conditional and hide bottom navigation in Browser",
+        ),
+        (
+            """                }
+            }
+        ) { innerPadding ->""",
+            """                }
+                }
+            }
+        ) { innerPadding ->""",
+            1,
+            "close bottom navigation fullscreen conditional",
+        ),
+        (
+            """                    6 -> BrowserScreen(
+                        onDownloadRequest = { request ->
+                            repository.setPendingExternalDownload(request)
+                        }
+                    )""",
+            """                    6 -> BrowserScreen(
+                        onDownloadRequest = { request ->
+                            repository.setPendingExternalDownload(request)
+                        },
+                        onExitBrowser = { selectedTab = 0 }
+                    )""",
+            1,
+            "return to Downloads when Android Back exits Browser root",
+        ),
+    ],
+)
+print("Browser now occupies the full app content area without the app header or bottom tab bar.")
