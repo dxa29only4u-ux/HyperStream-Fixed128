@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hyperion-logo.svg" alt="Hyperion logo" width="164">
+  <img src="assets/hyperion-logo.svg" alt="Hyperion logo" width="240">
 </p>
 
 <h1 align="center">Hyperion</h1>
