@@ -1753,3 +1753,75 @@ patch_file(
         ),
     ],
 )
+
+
+# Move Browser shortcut to the top-right globe action; keep Grabber in bottom nav.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/HyperStreamApp.kt",
+    [
+        (
+            """                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clickable { selectedTab = 1 }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Language,
+                                        contentDescription = "Media Grabber",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }""",
+            """                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selectedTab == 6) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clickable { selectedTab = 6 }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Language,
+                                        contentDescription = "Browser",
+                                        tint = if (selectedTab == 6) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }""",
+            1,
+            "make top-right globe open dedicated Browser tab",
+        ),
+        (
+            """                            NavigationBarItem(
+                                selected = selectedTab == 5,
+                                onClick = { selectedTab = 5 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                label = { Text("Settings", maxLines = 1, fontSize = 10.sp) }
+                            )
+                            NavigationBarItem(
+                                selected = selectedTab == 6,
+                                onClick = { selectedTab = 6 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Language, contentDescription = null) },
+                                label = { Text("Browser", maxLines = 1, fontSize = 10.sp) }
+                            )""",
+            """                            NavigationBarItem(
+                                selected = selectedTab == 5,
+                                onClick = { selectedTab = 5 },
+                                colors = itemColors,
+                                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                label = { Text("Settings", maxLines = 1, fontSize = 10.sp) }
+                            )""",
+            1,
+            "remove duplicate Browser item from bottom navigation",
+        ),
+    ],
+)
+print("Top-right globe now opens fullscreen Browser; bottom navigation retains Downloads, Grabber, Notify, Torrents, Schedule and Settings only.")
