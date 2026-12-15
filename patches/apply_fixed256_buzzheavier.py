@@ -1737,3 +1737,19 @@ private const val BUZZHEAVIER_DOWNLOAD_INTERCEPTOR = \"\"\"
     ],
 )
 print("Browser now blocks the identified ad redirect/popup and resolves Buzzheavier's same-origin HTMX download header into the native download flow.")
+
+
+# Use suffix comparisons rather than a JS escaped regex inside Kotlin raw strings.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt",
+    [
+        (
+            """    if (!/(^|\\\\.)(buzzheavier\\\\.com|bzzhr\\\\.to)$/i.test(location.hostname)) return;""",
+            """    const bhHost = location.hostname.toLowerCase();
+    if (!(bhHost === 'buzzheavier.com' || bhHost.endsWith('.buzzheavier.com') ||
+          bhHost === 'bzzhr.to' || bhHost.endsWith('.bzzhr.to'))) return;""",
+            1,
+            "match supported Buzzheavier domains without regex escape ambiguity",
+        ),
+    ],
+)
