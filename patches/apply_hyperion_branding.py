@@ -57,6 +57,19 @@ replace_exact(
     'android:label="Download with Hyperion"',
 )
 
+# Give Hyperion a distinct Android package so it installs alongside HyperStream.
+# Keep the Kotlin namespace unchanged for JNI and existing source package references.
+replace_exact(
+    "android/app/build.gradle.kts",
+    'applicationId = "com.hyperstream.downloadmanager"',
+    'applicationId = "com.hyperion.downloadmanager"',
+)
+replace_exact(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/shizuku/ShizukuManager.kt",
+    'private val packageName: String = "com.hyperstream.downloadmanager",',
+    'private val packageName: String = "com.hyperion.downloadmanager",',
+)
+
 # The service's two notification strings are handled separately to avoid
 # changing its Kotlin class name or notification action identifiers.
 replace_exact(
