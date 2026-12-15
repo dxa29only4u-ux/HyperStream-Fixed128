@@ -336,4 +336,23 @@ replace_exact(
     '''        let (left, three) = (1 << 30, Duration::from_secs(6));''',
     label="align shared-link shedding test with the 5-second grace period",
 )
-print("Adaptive Engine patch applied: optional progressive worker ramp-up, persisted ON/OFF setting, and default-OFF regression test.")
+
+# The upstream 8 MiB per-segment tail guard disables slow-worker shedding for
+# ordinary segmented downloads because their initial pieces are only 64 KiB.
+# Keep overall-download tail protection (85%) but allow slow workers to be
+# replaced before the transfer reaches its final 15%.
+replace_exact(
+    "upstream/crates/engine/src/download.rs",
+    '''    // Never shed active tail segments (< 8 MiB left or >= 85% total progress) to prevent
+    // tail-end stop/restart storms on multi-gigabyte CDN downloads with 64-128 threads.
+    if left < 8 * 1024 * 1024 || (ctx.size > 0 && total_done.saturating_mul(100) / ctx.size >= 85) {
+        return false;
+    }''',
+    '''    // Keep the overall-download tail protected, but do not exempt every normal
+    // 64 KiB initial segment: that would disable slow-worker replacement entirely.
+    if ctx.size > 0 && total_done.saturating_mul(100) / ctx.size >= 85 {
+        return false;
+    }''',
+    label="allow slow-worker replacement on normal-sized segments",
+)
+print("Adaptive Engine patch applied: optional progressive worker ramp-up, persisted ON/OFF setting, and default-OFF regression test and compatible slow-worker shedding.")
