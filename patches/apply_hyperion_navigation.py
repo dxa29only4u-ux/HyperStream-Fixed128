@@ -23,12 +23,12 @@ def replace_once(old: str, new: str, label: str) -> None:
 replace_once(
     "import androidx.compose.foundation.background\n",
     "import androidx.compose.animation.AnimatedContent\n"
-    "import androidx.compose.animation.fadeIn\n"
-    "import androidx.compose.animation.fadeOut\n"
+
     "import androidx.compose.animation.slideInHorizontally\n"
     "import androidx.compose.animation.slideOutHorizontally\n"
     "import androidx.compose.animation.togetherWith\n"
     "import androidx.compose.animation.core.tween\n"
+    "import androidx.compose.animation.core.FastOutSlowInEasing\n"
     "import androidx.compose.foundation.background\n",
     "animated tab transition imports",
 )
@@ -385,7 +385,7 @@ replace_once(
     "                                    change.consume()\n"
     "                                },\n"
     "                                onDragEnd = {\n"
-    "                                    val threshold = size.width * 0.13f\n"
+    "                                    val threshold = size.width * 0.09f\n"
     "                                    when {\n"
     "                                        dragDistance <= -threshold -> selectedTab = (selectedTab + 1).coerceAtMost(4)\n"
     "                                        dragDistance >= threshold -> selectedTab = (selectedTab - 1).coerceAtLeast(0)\n"
@@ -402,14 +402,14 @@ replace_once(
     "                    modifier = Modifier.fillMaxSize(),\n"
     "                    transitionSpec = {\n"
     "                        val direction = if (targetState >= initialState) 1 else -1\n"
-    "                        (slideInHorizontally(\n"
-    "                            animationSpec = tween(durationMillis = 240),\n"
-    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 7 }\n"
-    "                        ) + fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith\n"
-    "                        (slideOutHorizontally(\n"
-    "                            animationSpec = tween(durationMillis = 210),\n"
-    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 7 }\n"
-    "                        ) + fadeOut(animationSpec = tween(durationMillis = 140)))\n"
+    "                        slideInHorizontally(\n"
+    "                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),\n"
+    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 10 }\n"
+    "                        ) togetherWith\n"
+    "                        slideOutHorizontally(\n"
+    "                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),\n"
+    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 10 }\n"
+    "                        )\n"
     "                    },\n"
     "                    label = \"HyperionTabTransition\"\n"
     "                ) { page ->\n"
