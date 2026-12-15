@@ -1556,3 +1556,184 @@ patch_file(
     ],
 )
 print("Fixed Canvas compile error by resolving all MaterialTheme colors in the composable scope.");
+
+
+# Harden the dedicated Browser tab for Buzzheavier's same-window HTMX download flow.
+# Do not let known pop-up/ad redirects replace the Buzzheavier file page; resolve
+# the site's own /download HX-Redirect in the same WebView session and hand the
+# signed HTTPS URL to the native downloader with browser headers.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt",
+    [
+        (
+            """private const val BROWSER_HOME = "https://www.google.com" """.rstrip(),
+            """private const val BROWSER_HOME = "https://www.google.com"
+
+private const val BUZZHEAVIER_DOWNLOAD_INTERCEPTOR = \"\"\"
+(function() {
+    if (!/(^|\\\\.)(buzzheavier\\\\.com|bzzhr\\\\.to)$/i.test(location.hostname)) return;
+    if (window.__hsBuzzheavierClickHookInstalled) return;
+    window.__hsBuzzheavierClickHookInstalled = true;
+
+    document.addEventListener('click', function(event) {
+        const target = event.target instanceof Element
+            ? event.target.closest('a[hx-get*="/download"],button[hx-get*="/download"],[data-hx-get*="/download"]')
+            : null;
+        if (!target) return;
+
+        const rawEndpoint = target.getAttribute('hx-get') || target.getAttribute('data-hx-get');
+        if (!rawEndpoint) return;
+        const endpoint = new URL(rawEndpoint, location.href);
+        if (endpoint.origin !== location.origin) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.HyperStreamBridge?.status('Resolving Buzzheavier download…');
+
+        fetch(endpoint.href, {
+            method: 'GET',
+            credentials: 'same-origin',
+            redirect: 'manual',
+            headers: {
+                'HX-Request': 'true',
+                'HX-Current-URL': location.href
+            }
+        }).then(function(response) {
+            const redirect = response.headers.get('HX-Redirect') ||
+                response.headers.get('hx-redirect') ||
+                response.headers.get('Location') ||
+                response.headers.get('location');
+
+            if (redirect) {
+                const directUrl = new URL(redirect, endpoint.href);
+                if (directUrl.protocol !== 'https:') {
+                    window.HyperStreamBridge?.status('Blocked an unsafe non-HTTPS download redirect.');
+                    return;
+                }
+                window.HyperStreamBridge?.startDownload(directUrl.href, location.href);
+                return;
+            }
+
+            if (response.status === 403 || response.headers.get('cf-mitigated') === 'challenge') {
+                window.HyperStreamBridge?.status('Buzzheavier verification is required. Complete it on the file page, then tap Download File again.');
+                return;
+            }
+
+            window.HyperStreamBridge?.status('Buzzheavier did not return a direct file redirect (HTTP ' + response.status + '). Refresh the file page and retry.');
+        }).catch(function(error) {
+            window.HyperStreamBridge?.status('Buzzheavier request failed: ' + String(error));
+        });
+    }, true);
+})();
+\"\"\"
+""",
+            1,
+            "install same-session Buzzheavier HX-Redirect click interceptor",
+        ),
+        (
+            """                            javaScriptCanOpenWindowsAutomatically = true
+                            setSupportMultipleWindows(false)""",
+            """                            javaScriptCanOpenWindowsAutomatically = false
+                            setSupportMultipleWindows(true)""",
+            1,
+            "disable automatic popups and route new-window requests to popup policy",
+        ),
+        (
+            """                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {""",
+            """                        val browserWebView = this
+                        browserWebView.addJavascriptInterface(object {
+                            @android.webkit.JavascriptInterface
+                            fun startDownload(url: String, referer: String?) {
+                                val parsedUrl = Uri.parse(url)
+                                if (!parsedUrl.scheme.equals("https", ignoreCase = true)) {
+                                    browserWebView.post {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Blocked an unsafe download URL.",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                    return
+                                }
+                                browserWebView.post {
+                                    sendDownload(
+                                        url,
+                                        browserWebView.settings.userAgentString,
+                                        null,
+                                        null,
+                                        referer
+                                    )
+                                }
+                            }
+
+                            @android.webkit.JavascriptInterface
+                            fun status(message: String) {
+                                browserWebView.post {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }, "HyperStreamBridge")
+
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onCreateWindow(
+                                view: WebView?,
+                                isDialog: Boolean,
+                                isUserGesture: Boolean,
+                                resultMsg: android.os.Message?
+                            ): Boolean {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Popup blocked. The Browser keeps the current download page open.",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                                return false
+                            }
+
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {""",
+            1,
+            "add same-session download bridge and block popup windows",
+        ),
+        (
+            """                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase() ?: return false
+                                return scheme != "http" && scheme != "https" && scheme != "about" && scheme != "blob"
+                            }""",
+            """                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                val targetUri = request?.url ?: return false
+                                val targetHost = targetUri.host?.lowercase().orEmpty()
+                                val blockedAdHost = targetHost == "geeksquad-subscription.vercel.app" ||
+                                    targetHost == "flashlinkzone.click" ||
+                                    targetHost.endsWith(".flashlinkzone.click")
+                                if (blockedAdHost) {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Blocked a misleading ad redirect. The Buzzheavier page remains open.",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                    return true
+                                }
+                                val scheme = targetUri.scheme?.lowercase() ?: return false
+                                return scheme != "http" && scheme != "https" && scheme != "about" && scheme != "blob"
+                            }""",
+            1,
+            "block known fake download advertising redirect domains",
+        ),
+        (
+            """                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                if (!url.isNullOrBlank()) {""",
+            """                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                view?.evaluateJavascript(BUZZHEAVIER_DOWNLOAD_INTERCEPTOR, null)
+                                if (!url.isNullOrBlank()) {""",
+            1,
+            "install Buzzheavier click resolver after each page load",
+        ),
+    ],
+)
+print("Browser now blocks the identified ad redirect/popup and resolves Buzzheavier's same-origin HTMX download header into the native download flow.")
