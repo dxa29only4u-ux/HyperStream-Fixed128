@@ -133,25 +133,6 @@ replace_once(
     ".clickable { selectedTab = 1 }\n                            ) {\n                                Box(contentAlignment = Alignment.Center) {\n                                    Icon(\n                                        Icons.Default.Notifications,",
     "top-bar notification click index",
 )
-language_icon = source.find("Icons.Default.Language,")
-if language_icon < 0:
-    raise SystemExit("Could not locate top-bar Grabber icon")
-grabber_click = source.rfind(".clickable { selectedTab = 1 }", 0, language_icon)
-if grabber_click < 0:
-    raise SystemExit("Could not locate top-bar Grabber click handler")
-source = (
-    source[:grabber_click]
-    + ".clickable { selectedTab = 6 }"
-    + source[grabber_click + len(".clickable { selectedTab = 1 }"):]
-)
-print("Applied top-bar grabber click index")
-replace_once(
-    'contentDescription = "Media Grabber",',
-    'contentDescription = "Browser",',
-    "top-bar browser label",
-)
-
-
 # Preserve a local sub-tab for the two previously separate Tools destinations.
 replace_once(
     "    var selectedTab by remember { mutableIntStateOf(initialTab) }\n",
