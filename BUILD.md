@@ -24,7 +24,7 @@ The Android UI allows the user to select a value from 1 through 256 for the defa
 
 The build applies the selected geometric lightning logo with a cyan-to-electric-blue gradient and restrained violet accent on a flat near-black background. The app label is **Hyperion**.
 
-The application ID and Kotlin namespace remain `com.hyperstream.downloadmanager` to preserve compatibility with existing installations. Internal package names and persisted identifiers are not renamed.
+Hyperion uses the distinct application ID `com.hyperion.downloadmanager`, allowing it to be installed alongside HyperStream. The Kotlin namespace remains `com.hyperstream.downloadmanager` to preserve JNI/native compatibility. The Shizuku Doze whitelist target is updated to the new Hyperion application ID.
 
 ## Source tracking
 
