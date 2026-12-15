@@ -64,7 +64,7 @@ replace_exact(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Gradually adds workers in waves of 4 when current workers are receiving data. Existing host limits and slow-worker balancing remain active.",
+                                text = "For new downloads, gradually adds workers in waves of 4 when current workers are receiving data. Existing host limits and slow-worker balancing remain active.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
