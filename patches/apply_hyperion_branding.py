@@ -106,9 +106,27 @@ replace_exact(
 
 repo_assets = Path("../assets")
 res = Path("android/app/src/main/res")
+
+# Use the supplied raster artwork directly. Do not approximate the mark with
+# vector paths: the bitmap is the authoritative launcher artwork.
+logo_source = repo_assets / "hyperion-logo.webp"
+if not logo_source.is_file():
+    raise SystemExit(f"Missing supplied Hyperion logo image: {logo_source}")
+
+logo_drawable = res / "drawable-nodpi/hyperion_logo.webp"
+logo_drawable.parent.mkdir(parents=True, exist_ok=True)
+logo_drawable.write_bytes(logo_source.read_bytes())
+print(f"Installed supplied logo bitmap: {logo_drawable}")
+
+# Provide bitmap fallbacks for launchers that do not load adaptive icons.
+for icon_name in ("ic_launcher", "ic_launcher_round"):
+    fallback = res / f"mipmap-nodpi/{icon_name}.webp"
+    fallback.parent.mkdir(parents=True, exist_ok=True)
+    fallback.write_bytes(logo_source.read_bytes())
+    print(f"Installed {fallback}")
+
 targets = {
     repo_assets / "hyperion-foreground.xml": res / "drawable/ic_launcher_foreground.xml",
-    repo_assets / "hyperion-background.xml": res / "drawable/ic_launcher_background.xml",
     repo_assets / "hyperion-adaptive-icon.xml": res / "mipmap-anydpi-v26/ic_launcher.xml",
 }
 for source, target in targets.items():
@@ -124,4 +142,4 @@ round_icon.write_text(
     encoding="utf-8",
 )
 
-print("Hyperion app branding and launcher icon applied.")
+print("Hyperion branding applied using the supplied launcher image.")
