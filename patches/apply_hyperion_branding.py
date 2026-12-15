@@ -51,7 +51,7 @@ replace_exact(
 # changing its Kotlin class name or notification action identifiers.
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
-    '"HyperStream 128-Thread Engine Ready"',
+    '"HyperStream 256-Worker Engine Ready"',
     '"Hyperion Download Service Ready"',
     expected=2,
 )
