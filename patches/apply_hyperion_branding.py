@@ -36,7 +36,6 @@ def rebrand_visible_strings(path: str) -> None:
     print(f"Rebranded visible strings in {path}")
 
 
-# Android app name and share-sheet label.
 replace_exact(
     "android/app/src/main/AndroidManifest.xml",
     'android:label="HyperStream"',
@@ -48,11 +47,17 @@ replace_exact(
     'android:label="Download with Hyperion"',
 )
 
-# Only quoted UI strings are changed. Kotlin package/class identifiers and
-# persistent keys remain stable so existing installations keep upgrading cleanly.
+# The service's two notification strings are handled separately to avoid
+# changing its Kotlin class name or notification action identifiers.
+replace_exact(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
+    '"HyperStream 128-Thread Engine Ready"',
+    '"Hyperion Download Service Ready"',
+    expected=2,
+)
+
 for path in [
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/HyperStreamApp.kt",
-    "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/MainActivity.kt",
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/SettingsAndUpdaterScreen.kt",
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/CreditsScreen.kt",
@@ -60,12 +65,6 @@ for path in [
 ]:
     rebrand_visible_strings(path)
 
-replace_exact(
-    "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
-    '"Hyperion 128-Thread Engine Ready"',
-    '"Hyperion Download Service Ready"',
-    expected=2,
-)
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/CreditsScreen.kt",
     '"https://github.com/djsusmith/hyperstream-android"',
@@ -82,8 +81,6 @@ replace_exact(
     'rootProject.name = "Hyperion"',
 )
 
-# Selected geometric lightning mark: cyan -> electric blue -> restrained violet.
-# Flat near-black background, with no glow or extra decoration.
 repo_assets = Path("../assets")
 res = Path("android/app/src/main/res")
 targets = {
