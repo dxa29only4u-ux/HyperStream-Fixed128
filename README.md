@@ -1,29 +1,33 @@
-# HyperStream 256-Ceiling + Buzzheavier + Adaptive Engine
+# HyperStream Fixed256 + Buzzheavier (experimental)
 
-This repository builds an experimental Android ARM64 HyperStream variant based on upstream HyperStream Android.
+This repository builds an Android ARM64 HyperStream variant that requests the full **256-worker** connection ceiling for segmented downloads.
 
-## Download engine
+## What Fixed256 changes
 
-- The connection selector supports **1–256 connections**. 256 is the maximum ceiling, not a promise that every download will open 256 network connections.
-- Server range support, file size, known per-host limits, and remote throttling still constrain the number of workers.
-- The browser integration resolves Buzzheavier's own download redirect using the in-app browser session. It does not bypass site or Cloudflare verification.
+- Forces the engine's effective connection setting to 256, regardless of the saved slider value.
+- Removes the learned per-host connection cap from the scheduler.
+- Removes the file-size-based initial worker cap.
+- Lowers the planner split threshold to 1 byte so small files are not held back by the normal split-size setting.
+- Sets the Android UI to show 256 as fixed rather than presenting a misleading adjustable value.
 
-## Adaptive Engine (optional)
+## Buzzheavier link handling
 
-Adaptive Engine is available as an ON/OFF switch in Settings and is **OFF by default**.
+The in-app Grabber browser detects Buzzheavier pages and requests the page's own `hx-get` download endpoint with the browser session, `HX-Request`, and `HX-Current-URL` headers. It reads the `HX-Redirect` response header and passes the complete signed URL (including its query token) to the native downloader. If Buzzheavier or Cloudflare returns a challenge, complete it in the in-app browser and retry; the patch does not bypass challenges.
 
-When ON, each new download starts with up to 4 workers. Every 500 ms, the engine may add up to 4 more workers if existing workers are actively receiving data, until it reaches the allowed limit. This gradual ramp-up avoids immediately opening the full requested worker pool.
+## Protocol limits still apply
 
-The existing scheduler protections remain active: learned host caps, file-size limits, HTTP Range validation, the POST range-confirmation gate, retry/resume behavior, and slow-worker shedding. The feature does not combine Wi-Fi and mobile data or bypass a server's limits.
+Fixed256 launches up to 256 worker tasks when a download can be segmented. It cannot guarantee 256 active network connections in every situation:
 
-When OFF, the engine uses its previous startup behavior and opens the allowed worker pool immediately. Changing the switch applies to **new downloads**; downloads already running keep the options they started with.
+- A server that ignores HTTP Range requests must use one stream; parallel ranges would duplicate or corrupt the file.
+- A stream with unknown total size cannot be safely divided into byte ranges.
+- A form POST waits until the server proves range support before starting additional requests.
+- A server, proxy, or CDN can reject, throttle, or serialize excess connections. The build does not bypass remote server limits.
+- Files smaller than 256 bytes cannot supply 256 non-empty byte ranges.
 
-## Shizuku
-
-The build also includes the optional Shizuku Enhanced Mode integration. Its system-level actions require Shizuku to be running and HyperStream to have permission.
+This patch intentionally keeps HyperStream's range validation and single-stream fallback so the downloaded file remains correct. Forcing 256 requests against a server that refuses them can make a download fail or run slower; it does not create additional bandwidth.
 
 ## Build
 
-Open **Actions → HyperStream 256-Ceiling + Buzzheavier + Adaptive Engine Android Build → Run workflow**. The workflow checks out upstream HyperStream Android, applies the connection/Buzzheavier, Shizuku, and Adaptive Engine patches, runs Rust tests, builds the ARM64 native library, assembles the release APK, and uploads it as a workflow artifact.
+Open **Actions → HyperStream Fixed256 + Buzzheavier Android Build → Run workflow**. The workflow checks out upstream HyperStream Android, applies the checked source and UI patches, runs the Rust Android FFI tests, builds the ARM64 native library, assembles the release APK, and uploads it as a workflow artifact.
 
 Upstream project: https://github.com/djsusmith/hyperstream-android
