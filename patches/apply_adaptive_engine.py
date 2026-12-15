@@ -36,8 +36,8 @@ replace_exact(
 # Send the new preference through the existing native settings command.
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/core/MdmRepository.kt",
-    '''"""{"op":"update_settings","max_connections":\${next.maxConnections},"min_split_kb":''',
-    '''"""{"op":"update_settings","max_connections":\${next.maxConnections},"adaptive_engine":\${next.adaptiveEngine},"min_split_kb":''',
+    '''"""{"op":"update_settings","max_connections":${next.maxConnections},"min_split_kb":''',
+    '''"""{"op":"update_settings","max_connections":${next.maxConnections},"adaptive_engine":${next.adaptiveEngine},"min_split_kb":''',
     label="include Adaptive Engine in native settings update",
 )
 
@@ -204,12 +204,12 @@ replace_exact(
     "upstream/crates/engine/src/download.rs",
     '''pub struct Options {
     /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
-    /// [\`Options::connections\`], which keeps it in \`1..=MAX_CONNECTIONS_UNLOCKED\`.
+    /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
     /// Smallest half a split may leave.''',
     '''pub struct Options {
     /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
-    /// [\`Options::connections\`], which keeps it in \`1..=MAX_CONNECTIONS_UNLOCKED\`.
+    /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
     /// Start with a small worker wave and grow progressively while workers receive data.
     pub adaptive_engine: bool,
