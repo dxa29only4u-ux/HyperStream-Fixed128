@@ -124,6 +124,11 @@ replace_once(
     "top-bar notification selected state",
 )
 replace_once(
+    "tint = if (selectedTab == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,",
+    "tint = if (selectedTab == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,",
+    "top-bar notification icon tint",
+)
+replace_once(
     ".clickable { selectedTab = 2 }\n                            ) {\n                                Box(contentAlignment = Alignment.Center) {\n                                    Icon(\n                                        Icons.Default.Notifications,",
     ".clickable { selectedTab = 1 }\n                            ) {\n                                Box(contentAlignment = Alignment.Center) {\n                                    Icon(\n                                        Icons.Default.Notifications,",
     "top-bar notification click index",
