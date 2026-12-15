@@ -236,8 +236,8 @@ replace_exact(
 replace_exact(
     "upstream/crates/engine/src/download.rs",
     '''    let max = max.min(by_size.max(1)).max(1);
-    // A POST the server hasn't shown to take ranges: one connection, until a
-    // 206 says the others may follow (a second POST may do the form's work twice).
+    // A POST the server hasn't shown to take ranges: one connection, until a 206 says the
+    // others may follow (a second POST may do the form's work twice).
     let mut held = ctx.wait_for_ranges;
     while next_id < if held { 1 } else { max } {
         set.spawn(worker(ctx.clone(), next_id, None));
