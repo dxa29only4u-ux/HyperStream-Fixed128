@@ -19,6 +19,39 @@ def replace_once(old: str, new: str, label: str) -> None:
     print(f"Applied {label}")
 
 
+# Compose animation and horizontal-swipe support.
+replace_once(
+    "import androidx.compose.foundation.background\\n",
+    "import androidx.compose.animation.AnimatedContent\\n"
+    "import androidx.compose.animation.fadeIn\\n"
+    "import androidx.compose.animation.fadeOut\\n"
+    "import androidx.compose.animation.slideInHorizontally\\n"
+    "import androidx.compose.animation.slideOutHorizontally\\n"
+    "import androidx.compose.animation.togetherWith\\n"
+    "import androidx.compose.animation.core.tween\\n"
+    "import androidx.compose.foundation.background\\n",
+    "animated tab transition imports",
+)
+replace_once(
+    "import androidx.compose.foundation.clickable\\n",
+    "import androidx.compose.foundation.clickable\\n"
+    "import androidx.compose.foundation.gestures.detectHorizontalDragGestures\\n",
+    "horizontal swipe gesture import",
+)
+replace_once(
+    "import androidx.compose.foundation.layout.navigationBarsPadding\\n",
+    "import androidx.compose.foundation.layout.navigationBarsPadding\\n"
+    "import androidx.compose.foundation.layout.offset\\n",
+    "notification badge offset import",
+)
+replace_once(
+    "import androidx.compose.ui.platform.LocalContext\\n",
+    "import androidx.compose.ui.input.pointer.consume\\n"
+    "import androidx.compose.ui.input.pointer.pointerInput\\n"
+    "import androidx.compose.ui.platform.LocalContext\\n",
+    "pointer input imports",
+)
+
 # Required layout and icon imports.
 replace_once(
     "import androidx.compose.foundation.layout.fillMaxWidth\n",
@@ -67,40 +100,45 @@ private fun HyperionPillNavigationItem(
     onClick: () -> Unit
 ) {
     Box(
-        modifier = modifier
-            .height(68.dp)
-            .clickable(onClick = onClick),
+        modifier = modifier.height(68.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            shape = CircleShape,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
-            } else {
-                Color.Transparent
-            },
-            modifier = Modifier.size(56.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                BadgedBox(
-                    badge = {
-                        if (badgeCount > 0) {
-                            Badge(containerColor = Color(0xFFE05A50)) {
-                                Text(
-                                    badgeCount.coerceAtMost(99).toString(),
-                                    color = Color.White,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
+        // Clip before clickable so the press ripple stays circular.
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
+                    } else {
+                        Color.Transparent
                     }
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = contentDescription,
-                        tint = if (selected) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(27.dp)
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(27.dp)
+            )
+        }
+
+        // Keep the badge outside the clipped circular touch target.
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(x = 15.dp, y = (-15).dp)
+            ) {
+                Badge(containerColor = Color(0xFFE05A50)) {
+                    Text(
+                        badgeCount.coerceAtMost(99).toString(),
+                        color = Color.White,
+                        fontSize = 10.sp
                     )
                 }
             }
@@ -326,6 +364,69 @@ new_cases = r'''                    1 -> NotificationsScreen(
                     )
                     7 -> CreditsScreen()'''
 source = source[:case_start] + new_cases + source[case_end:]
+
+# Add horizontal swipe navigation and slide/fade transitions between the five main tabs.
+replace_once(
+    "            Box(\\n"
+    "                modifier = Modifier\\n"
+    "                    .fillMaxSize()\\n"
+    "                    .padding(innerPadding)\\n"
+    "            ) {\\n"
+    "                when (selectedTab) {",
+    "            Box(\\n"
+    "                modifier = Modifier\\n"
+    "                    .fillMaxSize()\\n"
+    "                    .padding(innerPadding)\\n"
+    "                    .pointerInput(selectedTab) {\\n"
+    "                        if (selectedTab in 0..4) {\\n"
+    "                            var dragDistance = 0f\\n"
+    "                            detectHorizontalDragGestures(\\n"
+    "                                onHorizontalDrag = { change, dragAmount ->\\n"
+    "                                    dragDistance += dragAmount\\n"
+    "                                    change.consume()\\n"
+    "                                },\\n"
+    "                                onDragEnd = {\\n"
+    "                                    val threshold = size.width * 0.13f\\n"
+    "                                    when {\\n"
+    "                                        dragDistance <= -threshold -> selectedTab = (selectedTab + 1).coerceAtMost(4)\\n"
+    "                                        dragDistance >= threshold -> selectedTab = (selectedTab - 1).coerceAtLeast(0)\\n"
+    "                                    }\\n"
+    "                                    dragDistance = 0f\\n"
+    "                                },\\n"
+    "                                onDragCancel = { dragDistance = 0f }\\n"
+    "                            )\\n"
+    "                        }\\n"
+    "                    }\\n"
+    "            ) {\\n"
+    "                AnimatedContent(\\n"
+    "                    targetState = selectedTab,\\n"
+    "                    modifier = Modifier.fillMaxSize(),\\n"
+    "                    transitionSpec = {\\n"
+    "                        val direction = if (targetState >= initialState) 1 else -1\\n"
+    "                        (slideInHorizontally(\\n"
+    "                            animationSpec = tween(durationMillis = 240),\\n"
+    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 7 }\\n"
+    "                        ) + fadeIn(animationSpec = tween(durationMillis = 180))) togetherWith\\n"
+    "                        (slideOutHorizontally(\\n"
+    "                            animationSpec = tween(durationMillis = 210),\\n"
+    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 7 }\\n"
+    "                        ) + fadeOut(animationSpec = tween(durationMillis = 140)))\\n"
+    "                    },\\n"
+    "                    label = \"HyperionTabTransition\"\\n"
+    "                ) { page ->\\n"
+    "                    when (page) {",
+    "install horizontal swipe and animated tab transitions",
+)
+replace_once(
+    "                    7 -> CreditsScreen()\\n"
+    "                }\\n\\n"
+    "                // ModalBottomSheet for 128-Thread Segment Inspector",
+    "                    7 -> CreditsScreen()\\n"
+    "                    }\\n"
+    "                }\\n\\n"
+    "                // ModalBottomSheet for 128-Thread Segment Inspector",
+    "close AnimatedContent tab content",
+)
 
 TARGET.write_text(source, encoding="utf-8")
 print("Hyperion five-item floating pill navigation applied.")
