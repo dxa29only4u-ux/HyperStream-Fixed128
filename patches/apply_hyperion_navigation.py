@@ -141,10 +141,16 @@ if grabber_click < 0:
     raise SystemExit("Could not locate top-bar Grabber click handler")
 source = (
     source[:grabber_click]
-    + ".clickable { selectedTab = 2 }"
+    + ".clickable { selectedTab = 6 }"
     + source[grabber_click + len(".clickable { selectedTab = 1 }"):]
 )
 print("Applied top-bar grabber click index")
+replace_once(
+    'contentDescription = "Media Grabber",',
+    'contentDescription = "Browser",',
+    "top-bar browser label",
+)
+
 
 # Preserve a local sub-tab for the two previously separate Tools destinations.
 replace_once(
@@ -164,6 +170,7 @@ if "NavigationBarItem(" not in old_bottom or "PDM-style Floating Pill Bottom Nav
     raise SystemExit("Scaffold bottomBar did not match the expected upstream structure")
 
 new_bottom = r'''            bottomBar = {
+                if (selectedTab != 6) {
                 val activeCount = state.downloads.count {
                     it.status == "Downloading" || it.status == "Probing"
                 }
@@ -232,13 +239,14 @@ new_bottom = r'''            bottomBar = {
                         }
                     }
                 }
+                }
             }
 '''
 source = source[:bottom_start] + new_bottom + source[bottom_end:]
 
 # Reorder the existing tab destinations and combine Torrents/RSS + Scheduler.
 case_start = source.find("                    1 -> GrabberScreen(")
-case_end_marker = "                    6 -> CreditsScreen()"
+case_end_marker = "                    7 -> CreditsScreen()"
 case_end_pos = source.find(case_end_marker, case_start)
 if case_start < 0 or case_end_pos < 0:
     raise SystemExit("Could not locate the original tab destination cases")
@@ -327,9 +335,15 @@ new_cases = r'''                    1 -> NotificationsScreen(
                         onUpdateSettings = onUpdateSettings,
                         onWhitelistDoze = onWhitelistDoze,
                         onSilentSelfUpdate = onSilentSelfUpdate,
-                        onOpenCredits = { selectedTab = 6 }
+                        onOpenCredits = { selectedTab = 7 }
                     )
-                    6 -> CreditsScreen()'''
+                    6 -> BrowserScreen(
+                        onDownloadRequest = { request ->
+                            repository.setPendingExternalDownload(request)
+                        },
+                        onExitBrowser = { selectedTab = 0 }
+                    )
+                    7 -> CreditsScreen()'''
 source = source[:case_start] + new_cases + source[case_end:]
 
 TARGET.write_text(source, encoding="utf-8")
