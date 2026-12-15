@@ -1051,3 +1051,44 @@ patch_file(
     ],
 )
 print("Connected Browser tab to navigation and native download sheet.")
+
+
+# Fix Browser navigation: do not let AndroidView.update restore the previous
+# tab URL (usually Google) while a newly requested page is loading.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt",
+    [
+        (
+            """        address = target
+        webViewRef?.loadUrl(target)
+    }""",
+            """        address = target
+        val tabIndex = tabs.indexOfFirst { it.id == selectedTabId }
+        if (tabIndex >= 0) {
+            tabs[tabIndex] = tabs[tabIndex].copy(
+                url = target,
+                title = target.substringAfter("://").substringBefore("/")
+            )
+        }
+        webViewRef?.loadUrl(target)
+    }""",
+            1,
+            "update active tab URL before starting navigation",
+        ),
+        (
+            """                update = { view ->
+                    if (view.url != currentTab.url && currentTab.url.startsWith("http")) view.loadUrl(currentTab.url)
+                    webViewRef = view
+                }""",
+            """                update = { view ->
+                    // Navigation is owned by navigate()/WebViewClient. Re-loading
+                    // currentTab.url here races the first load and sends every page
+                    // back to the previously stored URL.
+                    webViewRef = view
+                }""",
+            1,
+            "remove stale URL reload from AndroidView update",
+        ),
+    ],
+)
+print("Browser navigation race fixed: requested URLs are stored per tab and are no longer overwritten by AndroidView recomposition.")
