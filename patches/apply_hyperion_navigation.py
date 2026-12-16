@@ -483,51 +483,33 @@ replace_once(
     "                    modifier = Modifier.fillMaxSize(),\n"
     "                    transitionSpec = {\n"
     "                        when {\n"
-    "                            targetState == 6 && initialState != 6 -> {\n"
-    "                                (slideInVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),\n"
-    "                                    initialOffsetY = { fullHeight -> fullHeight }\n"
-    "                                ) +\n"
-    "                                fadeIn(\n"
-    "                                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)\n"
-    "                                ) +\n"
-    "                                scaleIn(\n"
-    "                                    initialScale = 0.965f,\n"
-    "                                    animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)\n"
-    "                                )) togetherWith (\n"
-    "                                fadeOut(\n"
-    "                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)\n"
-    "                                ) +\n"
-    "                                scaleOut(\n"
-    "                                    targetScale = 0.975f,\n"
-    "                                    animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)\n"
-    "                                ))\n"
-    "                            }\n"
-    "                            initialState == 6 && targetState != 6 -> {\n"
-    "                                (slideInHorizontally(\n"
-    "                                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),\n"
-    "                                    initialOffsetX = { fullWidth -> 0 }\n"
-    "                                ) +\n"
-    "                                fadeIn(\n"
-    "                                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)\n"
-    "                                ) +\n"
-    "                                scaleIn(\n"
-    "                                    initialScale = 0.975f,\n"
-    "                                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)\n"
-    "                                )) togetherWith (\n"
-    "                                slideOutVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),\n"
-    "                                    targetOffsetY = { fullHeight -> fullHeight }\n"
-    "                                ) +\n"
-    "                                fadeOut(\n"
-    "                                    animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)\n"
-    "                                ) +\n"
-    "                                scaleOut(\n"
-    "                                    targetScale = 0.985f,\n"
-    "                                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)\n"
-    "                                ))\n"
-    "                            }\n"
-    "                            else -> {\n"
+    "                            targetState == 6 && initialState != 6 -> {
+                                (
+                                    slideInVertically(
+                                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                                        initialOffsetY = { fullHeight -> fullHeight }
+                                    ) +
+                                    fadeIn(
+                                        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
+                                    )
+                                ) togetherWith fadeOut(
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                )
+                            }
+                            initialState == 6 && targetState != 6 -> {
+                                fadeIn(
+                                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                                ) togetherWith (
+                                    slideOutVertically(
+                                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                                        targetOffsetY = { fullHeight -> fullHeight }
+                                    ) +
+                                    fadeOut(
+                                        animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)
+                                    )
+                                )
+                            }
+                            else -> {\n"
     "                                val direction = if (targetState >= initialState) 1 else -1\n"
     "                                (\n"
     "                                    slideInHorizontally(\n"
@@ -573,5 +555,90 @@ replace_once(
     "close AnimatedContent tab content",
 )
 
+
+# Keep the heavy Android WebView constructor out of the fullscreen transition.
+BROWSER_TARGET = Path("android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/BrowserScreen.kt")
+if not BROWSER_TARGET.is_file():
+    raise SystemExit(f"Required BrowserScreen source is missing: {BROWSER_TARGET}")
+
+browser_source = BROWSER_TARGET.read_text(encoding="utf-8")
+
+
+def browser_replace_once(old: str, new: str, label: str) -> None:
+    global browser_source
+    count = browser_source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one BrowserScreen anchor, found {count}")
+    browser_source = browser_source.replace(old, new, 1)
+    print(f"Applied {label}")
+
+
+browser_replace_once(
+    "import androidx.compose.foundation.layout.Arrangement\\n",
+    "import androidx.compose.foundation.layout.Arrangement\\n"
+    "import androidx.compose.foundation.layout.Box\\n",
+    "Browser startup placeholder layout import",
+)
+browser_replace_once(
+    "import androidx.compose.material3.AlertDialog\\n",
+    "import androidx.compose.material3.AlertDialog\\n"
+    "import androidx.compose.material3.CircularProgressIndicator\\n",
+    "Browser startup progress indicator import",
+)
+browser_replace_once(
+    "import androidx.compose.runtime.Composable\\n",
+    "import androidx.compose.runtime.Composable\\n"
+    "import androidx.compose.runtime.LaunchedEffect\\n",
+    "deferred Browser WebView effect import",
+)
+browser_replace_once(
+    "import java.net.URLDecoder\\n",
+    "import java.net.URLDecoder\\n"
+    "import kotlinx.coroutines.delay\\n",
+    "Browser WebView startup delay import",
+)
+browser_replace_once(
+    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\\n",
+    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\\n"
+    "    var browserWebViewReady by remember { mutableStateOf(false) }\\n"
+    "    LaunchedEffect(Unit) {\\n"
+    "        delay(620)\\n"
+    "        browserWebViewReady = true\\n"
+    "    }\\n",
+    "defer WebView initialization until fullscreen entrance completes",
+)
+browser_replace_once(
+    "        key(currentTab.id) {\\n"
+    "            AndroidView(\\n",
+    "        if (browserWebViewReady) {\\n"
+    "            key(currentTab.id) {\\n"
+    "                AndroidView(\\n",
+    "gate AndroidView creation behind Browser entrance delay",
+)
+browser_replace_once(
+    "            )\\n"
+    "        }\\n"
+    "    }\\n"
+    "\\n"
+    "    if (showHistory) {",
+    "                )\\n"
+    "            }\\n"
+    "        } else {\\n"
+    "            Box(\\n"
+    "                modifier = Modifier.fillMaxSize(),\\n"
+    "                contentAlignment = Alignment.Center\\n"
+    "            ) {\\n"
+    "                CircularProgressIndicator()\\n"
+    "            }\\n"
+    "        }\\n"
+    "    }\\n"
+    "\\n"
+    "    if (showHistory) {",
+    "show light placeholder while Browser WebView initializes",
+)
+
+BROWSER_TARGET.write_text(browser_source, encoding="utf-8")
+print("Browser WebView initialization deferred until after the fullscreen transition.")
+ 
 TARGET.write_text(source, encoding="utf-8")
 print("Hyperion five-item floating pill navigation applied.")
