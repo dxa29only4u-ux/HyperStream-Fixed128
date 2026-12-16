@@ -23,6 +23,7 @@ def replace_once(old: str, new: str, label: str) -> None:
 replace_once(
     "import androidx.compose.foundation.background\n",
     "import androidx.compose.animation.AnimatedContent\n"
+    "import androidx.compose.animation.AnimatedVisibility\n"
     "import androidx.compose.animation.animateColorAsState\n"
     "import androidx.compose.animation.core.animateFloatAsState\n"
     "import androidx.compose.animation.fadeIn\n"
@@ -204,6 +205,30 @@ replace_once(
     ".clickable { selectedTab = 1 }\n                            ) {\n                                Box(contentAlignment = Alignment.Center) {\n                                    Icon(\n                                        Icons.Default.Notifications,",
     "top-bar notification click index",
 )
+# Make the browser take the full available window; animate chrome away with it.
+replace_once(
+    "            topBar = {\n                TopAppBar(\n",
+    "            topBar = {\n"
+    "                AnimatedVisibility(\n"
+    "                    visible = selectedTab != 6,\n"
+    "                    enter = slideInVertically(\n"
+    "                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),\n"
+    "                        initialOffsetY = { height -> -height / 2 }\n"
+    "                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),\n"
+    "                    exit = slideOutVertically(\n"
+    "                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),\n"
+    "                        targetOffsetY = { height -> -height }\n"
+    "                    ) + fadeOut(animationSpec = tween(durationMillis = 200))\n"
+    "                ) {\n"
+    "                TopAppBar(\n",
+    "animate top app bar away for fullscreen browser",
+)
+replace_once(
+    "                )\n            },\n            bottomBar = {",
+    "                )\n                }\n            },\n            bottomBar = {",
+    "close animated top app bar wrapper",
+)
+
 # Preserve a local sub-tab for the two previously separate Tools destinations.
 replace_once(
     "    var selectedTab by remember { mutableIntStateOf(initialTab) }\n",
@@ -222,7 +247,17 @@ if "NavigationBarItem(" not in old_bottom or "PDM-style Floating Pill Bottom Nav
     raise SystemExit("Scaffold bottomBar did not match the expected upstream structure")
 
 new_bottom = r'''            bottomBar = {
-                if (selectedTab != 6) {
+                AnimatedVisibility(
+                    visible = selectedTab != 6,
+                    enter = slideInVertically(
+                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                        initialOffsetY = { height -> height / 2 }
+                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        targetOffsetY = { height -> height }
+                    ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                ) {
                 val activeCount = state.downloads.count {
                     it.status == "Downloading" || it.status == "Probing"
                 }
@@ -438,8 +473,8 @@ replace_once(
     "                        when {\n"
     "                            targetState == 6 && initialState != 6 -> {\n"
     "                                (slideInVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 310, easing = FastOutSlowInEasing),\n"
-    "                                    initialOffsetY = { fullHeight -> fullHeight / 9 }\n"
+    "                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),\n"
+    "                                    initialOffsetY = { fullHeight -> fullHeight }\n"
     "                                ) +\n"
     "                                fadeIn(\n"
     "                                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)\n"
@@ -452,25 +487,25 @@ replace_once(
     "                                    animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleOut(\n"
-    "                                    targetScale = 0.99f,\n"
-    "                                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)\n"
+    "                                    targetScale = 0.975f,\n"
+    "                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)\n"
     "                                ))\n"
     "                            }\n"
     "                            initialState == 6 && targetState != 6 -> {\n"
     "                                (slideInHorizontally(\n"
     "                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),\n"
-    "                                    initialOffsetX = { fullWidth -> -fullWidth / 14 }\n"
+    "                                    initialOffsetX = { fullWidth -> 0 }\n"
     "                                ) +\n"
     "                                fadeIn(\n"
-    "                                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleIn(\n"
-    "                                    initialScale = 0.99f,\n"
-    "                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)\n"
+    "                                    initialScale = 0.975f,\n"
+    "                                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)\n"
     "                                )) togetherWith (\n"
     "                                slideOutVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),\n"
-    "                                    targetOffsetY = { fullHeight -> fullHeight / 12 }\n"
+    "                                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),\n"
+    "                                    targetOffsetY = { fullHeight -> fullHeight }\n"
     "                                ) +\n"
     "                                fadeOut(\n"
     "                                    animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing)\n"
