@@ -54,25 +54,25 @@ private fun PdmSpeedometerHeroCard(
     onTogglePauseAll: () -> Unit,
     onToggleDialMode: () -> Unit
 ) {
-    // The engine reports bytes/second; the dashboard presents network speed in decimal Mbps.
-    val speedMbps = speedBps.coerceAtLeast(0L) * 8.0 / 1_000_000.0
-    val peakMbps = peakBps.coerceAtLeast(0L) * 8.0 / 1_000_000.0
-    val scaleBasis = maxOf(speedMbps, peakMbps)
-    val gaugeMaxMbps = when {
-        scaleBasis > 800.0 -> 1000.0
-        scaleBasis > 400.0 -> 500.0
-        scaleBasis > 180.0 -> 250.0
-        scaleBasis > 20.0 -> 100.0
-        else -> 25.0
+    // The engine reports bytes/second; display decimal megabytes per second (MB/s).
+    val speedMBps = speedBps.coerceAtLeast(0L) / 1_000_000.0
+    val peakMBps = peakBps.coerceAtLeast(0L) / 1_000_000.0
+    val scaleBasis = maxOf(speedMBps, peakMBps)
+    val gaugeMaxMBps = when {
+        scaleBasis > 100.0 -> 125.0
+        scaleBasis > 50.0 -> 62.5
+        scaleBasis > 22.5 -> 31.25
+        scaleBasis > 2.5 -> 12.5
+        else -> 3.125
     }
-    val fraction = (speedMbps / gaugeMaxMbps).toFloat().coerceIn(0f, 1f)
+    val fraction = (speedMBps / gaugeMaxMBps).toFloat().coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = fraction,
         animationSpec = tween(durationMillis = 420),
         label = "ookla_style_speed_fraction"
     )
-    val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMbps)
-    val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMbps)
+    val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMBps)
+    val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMBps)
 
     Surface(
         modifier = Modifier
@@ -270,7 +270,7 @@ private fun PdmSpeedometerHeroCard(
                         maxLines = 1
                     )
                     Text(
-                        text = if (showConnectionMap) "$maxThreads configured thread slots" else "Peak $displayedPeak Mbps",
+                        text = if (showConnectionMap) "$maxThreads configured thread slots" else "Peak $displayedPeak MB/s",
                         color = Color(0xFF777A82),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
