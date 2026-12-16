@@ -115,8 +115,9 @@ private fun PdmSpeedometerHeroCard(
                             val startAngle = 135f
                             val sweep = 270f
 
+                            // Deep violet inactive track, matching the reference dial.
                             drawArc(
-                                color = Color(0xFF343247),
+                                color = Color(0xFF29263F),
                                 startAngle = startAngle,
                                 sweepAngle = sweep,
                                 useCenter = false,
@@ -125,19 +126,49 @@ private fun PdmSpeedometerHeroCard(
                                 style = Stroke(width = stroke, cap = StrokeCap.Butt)
                             )
 
+                            val activeSweep = sweep * animatedFraction
                             if (animatedFraction > 0.002f) {
+                                // Layered translucent strokes create a soft neon halo without
+                                // blurring the crisp edge of the live speed arc.
                                 drawArc(
-                                    brush = Brush.sweepGradient(
+                                    color = Color(0xFF24DDE7).copy(alpha = 0.075f),
+                                    startAngle = startAngle,
+                                    sweepAngle = activeSweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = 26.dp.toPx(), cap = StrokeCap.Butt)
+                                )
+                                drawArc(
+                                    color = Color(0xFF20D9E8).copy(alpha = 0.13f),
+                                    startAngle = startAngle,
+                                    sweepAngle = activeSweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Butt)
+                                )
+                                drawArc(
+                                    color = Color(0xFF20D9E8).copy(alpha = 0.22f),
+                                    startAngle = startAngle,
+                                    sweepAngle = activeSweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Butt)
+                                )
+                                drawArc(
+                                    brush = Brush.linearGradient(
                                         colors = listOf(
-                                            Color(0xFF20E6D2),
-                                            Color(0xFF20C9EA),
-                                            Color(0xFF168BDF),
-                                            Color(0xFF20E6D2)
+                                            Color(0xFF42F0E2),
+                                            Color(0xFF19CBE9),
+                                            Color(0xFF168FE8)
                                         ),
-                                        center = center
+                                        start = Offset(center.x - diameter * 0.36f, center.y + diameter * 0.36f),
+                                        end = Offset(center.x - diameter * 0.36f, center.y - diameter * 0.36f)
                                     ),
                                     startAngle = startAngle,
-                                    sweepAngle = sweep * animatedFraction,
+                                    sweepAngle = activeSweep,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
@@ -145,19 +176,40 @@ private fun PdmSpeedometerHeroCard(
                                 )
                             }
 
-                            val needleAngle = (startAngle + sweep * animatedFraction) * PI / 180.0
+                            // The needle lands on the live arc tip and carries a subtle glow.
+                            val needleAngle = (startAngle + activeSweep) * PI / 180.0
                             val needleLength = diameter * 0.34f
                             val tip = Offset(
                                 center.x + (cos(needleAngle) * needleLength).toFloat(),
                                 center.y + (sin(needleAngle) * needleLength).toFloat()
                             )
                             drawLine(
-                                color = Color(0xFFBFC5D0),
+                                color = Color(0xFFB9F5F4).copy(alpha = 0.12f),
                                 start = center,
                                 end = tip,
-                                strokeWidth = 4.dp.toPx(),
+                                strokeWidth = 13.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
+                            drawLine(
+                                color = Color(0xFFBFC5D0).copy(alpha = 0.32f),
+                                start = center,
+                                end = tip,
+                                strokeWidth = 8.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(Color(0xFFDDE5EE), Color(0xFF7D8794), Color(0xFF343B46)),
+                                    start = tip,
+                                    end = center
+                                ),
+                                start = center,
+                                end = tip,
+                                strokeWidth = 4.5.dp.toPx(),
+                                cap = StrokeCap.Butt
+                            )
+                            // Small illuminated hub at the pivot.
+                            drawCircle(Color(0xFF20DDE7).copy(alpha = 0.22f), radius = 10.dp.toPx(), center = center)
                             drawCircle(Color(0xFFE8EDF4), radius = 5.dp.toPx(), center = center)
                             drawCircle(Color(0xFF8D98A8), radius = 2.dp.toPx(), center = center)
                         }
