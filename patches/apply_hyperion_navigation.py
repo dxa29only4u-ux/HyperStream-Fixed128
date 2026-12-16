@@ -206,28 +206,40 @@ replace_once(
     "top-bar notification click index",
 )
 # Make the browser take the full available window; animate chrome away with it.
-replace_once(
-    "            topBar = {\n                TopAppBar(\n",
-    "            topBar = {\n"
-    "                AnimatedVisibility(\n"
-    "                    visible = selectedTab != 6,\n"
-    "                    enter = slideInVertically(\n"
-    "                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),\n"
-    "                        initialOffsetY = { height -> -height / 2 }\n"
-    "                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),\n"
-    "                    exit = slideOutVertically(\n"
-    "                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),\n"
-    "                        targetOffsetY = { height -> -height }\n"
-    "                    ) + fadeOut(animationSpec = tween(durationMillis = 200))\n"
-    "                ) {\n"
-    "                TopAppBar(\n",
-    "animate top app bar away for fullscreen browser",
-)
-replace_once(
-    "                )\n            },\n            bottomBar = {",
-    "                )\n                }\n            },\n            bottomBar = {",
-    "close animated top app bar wrapper",
-)
+top_bar_start = source.find("topBar = {")
+if top_bar_start < 0:
+    raise SystemExit("Could not locate Scaffold topBar slot")
+top_app_bar_start = source.find("TopAppBar(", top_bar_start)
+bottom_bar_start = source.find("bottomBar = {", top_bar_start)
+if top_app_bar_start < 0 or bottom_bar_start < 0 or top_app_bar_start > bottom_bar_start:
+    raise SystemExit("Could not locate TopAppBar body before bottomBar slot")
+if "AnimatedVisibility(" not in source[top_bar_start:top_app_bar_start]:
+    source = (
+        source[:top_app_bar_start]
+        + """AnimatedVisibility(
+                    visible = selectedTab != 6,
+                    enter = slideInVertically(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        initialOffsetY = { height -> -height / 2 }
+                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        targetOffsetY = { height -> -height }
+                    ) + fadeOut(animationSpec = tween(durationMillis = 200))
+                ) {
+                """
+        + source[top_app_bar_start:]
+    )
+    bottom_bar_start = source.find("bottomBar = {", top_bar_start)
+    if bottom_bar_start < 0:
+        raise SystemExit("Could not relocate bottomBar after wrapping TopAppBar")
+    close_point = source.rfind(")", top_app_bar_start, bottom_bar_start)
+    if close_point < 0:
+        raise SystemExit("Could not locate end of TopAppBar before bottomBar")
+    source = source[:close_point + 1] + "\n                }" + source[close_point + 1:]
+    print("Applied fullscreen top-bar exit animation")
+else:
+    print("Fullscreen top-bar animation already present")
 
 # Preserve a local sub-tab for the two previously separate Tools destinations.
 replace_once(
