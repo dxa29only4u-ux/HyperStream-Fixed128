@@ -483,32 +483,32 @@ replace_once(
     "                    modifier = Modifier.fillMaxSize(),\n"
     "                    transitionSpec = {\n"
     "                        when {\n"
-    "                            targetState == 6 && initialState != 6 -> {
-                                (
-                                    slideInVertically(
-                                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                                        initialOffsetY = { fullHeight -> fullHeight }
-                                    ) +
-                                    fadeIn(
-                                        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
-                                    )
-                                ) togetherWith fadeOut(
-                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
-                                )
-                            }
-                            initialState == 6 && targetState != 6 -> {
-                                fadeIn(
-                                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
-                                ) togetherWith (
-                                    slideOutVertically(
-                                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-                                        targetOffsetY = { fullHeight -> fullHeight }
-                                    ) +
-                                    fadeOut(
-                                        animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)
-                                    )
-                                )
-                            }
+    ""                            targetState == 6 && initialState != 6 -> {\n"
+"                                (\n"
+"                                    slideInVertically(\n"
+"                                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),\n"
+"                                        initialOffsetY = { fullHeight -> fullHeight }\n"
+"                                    ) +\n"
+"                                    fadeIn(\n"
+"                                        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)\n"
+"                                    )\n"
+"                                ) togetherWith fadeOut(\n"
+"                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)\n"
+"                                )\n"
+"                            }\n"
+"                            initialState == 6 && targetState != 6 -> {\n"
+"                                fadeIn(\n"
+"                                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)\n"
+"                                ) togetherWith (\n"
+"                                    slideOutVertically(\n"
+"                                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),\n"
+"                                        targetOffsetY = { fullHeight -> fullHeight }\n"
+"                                    ) +\n"
+"                                    fadeOut(\n"
+"                                        animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)\n"
+"                                    )\n"
+"                                )\n"
+"                            }\n"
                             else -> {\n"
     "                                val direction = if (targetState >= initialState) 1 else -1\n"
     "                                (\n"
@@ -574,65 +574,65 @@ def browser_replace_once(old: str, new: str, label: str) -> None:
 
 
 browser_replace_once(
-    "import androidx.compose.foundation.layout.Arrangement\\n",
-    "import androidx.compose.foundation.layout.Arrangement\\n"
-    "import androidx.compose.foundation.layout.Box\\n",
+    "import androidx.compose.foundation.layout.Arrangement\n",
+    "import androidx.compose.foundation.layout.Arrangement\n"
+    "import androidx.compose.foundation.layout.Box\n",
     "Browser startup placeholder layout import",
 )
 browser_replace_once(
-    "import androidx.compose.material3.AlertDialog\\n",
-    "import androidx.compose.material3.AlertDialog\\n"
-    "import androidx.compose.material3.CircularProgressIndicator\\n",
+    "import androidx.compose.material3.AlertDialog\n",
+    "import androidx.compose.material3.AlertDialog\n"
+    "import androidx.compose.material3.CircularProgressIndicator\n",
     "Browser startup progress indicator import",
 )
 browser_replace_once(
-    "import androidx.compose.runtime.Composable\\n",
-    "import androidx.compose.runtime.Composable\\n"
-    "import androidx.compose.runtime.LaunchedEffect\\n",
+    "import androidx.compose.runtime.Composable\n",
+    "import androidx.compose.runtime.Composable\n"
+    "import androidx.compose.runtime.LaunchedEffect\n",
     "deferred Browser WebView effect import",
 )
 browser_replace_once(
-    "import java.net.URLDecoder\\n",
-    "import java.net.URLDecoder\\n"
-    "import kotlinx.coroutines.delay\\n",
+    "import java.net.URLDecoder\n",
+    "import java.net.URLDecoder\n"
+    "import kotlinx.coroutines.delay\n",
     "Browser WebView startup delay import",
 )
 browser_replace_once(
-    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\\n",
-    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\\n"
-    "    var browserWebViewReady by remember { mutableStateOf(false) }\\n"
-    "    LaunchedEffect(Unit) {\\n"
-    "        delay(620)\\n"
-    "        browserWebViewReady = true\\n"
-    "    }\\n",
+    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\n",
+    "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\n"
+    "    var browserWebViewReady by remember { mutableStateOf(false) }\n"
+    "    LaunchedEffect(Unit) {\n"
+    "        delay(620)\n"
+    "        browserWebViewReady = true\n"
+    "    }\n",
     "defer WebView initialization until fullscreen entrance completes",
 )
 browser_replace_once(
-    "        key(currentTab.id) {\\n"
-    "            AndroidView(\\n",
-    "        if (browserWebViewReady) {\\n"
-    "            key(currentTab.id) {\\n"
-    "                AndroidView(\\n",
+    "        key(currentTab.id) {\n"
+    "            AndroidView(\n",
+    "        if (browserWebViewReady) {\n"
+    "            key(currentTab.id) {\n"
+    "                AndroidView(\n",
     "gate AndroidView creation behind Browser entrance delay",
 )
 browser_replace_once(
-    "            )\\n"
-    "        }\\n"
-    "    }\\n"
-    "\\n"
+    "            )\n"
+    "        }\n"
+    "    }\n"
+    "\n"
     "    if (showHistory) {",
-    "                )\\n"
-    "            }\\n"
-    "        } else {\\n"
-    "            Box(\\n"
-    "                modifier = Modifier.fillMaxSize(),\\n"
-    "                contentAlignment = Alignment.Center\\n"
-    "            ) {\\n"
-    "                CircularProgressIndicator()\\n"
-    "            }\\n"
-    "        }\\n"
-    "    }\\n"
-    "\\n"
+    "                )\n"
+    "            }\n"
+    "        } else {\n"
+    "            Box(\n"
+    "                modifier = Modifier.fillMaxSize(),\n"
+    "                contentAlignment = Alignment.Center\n"
+    "            ) {\n"
+    "                CircularProgressIndicator()\n"
+    "            }\n"
+    "        }\n"
+    "    }\n"
+    "\n"
     "    if (showHistory) {",
     "show light placeholder while Browser WebView initializes",
 )
