@@ -483,7 +483,7 @@ replace_once(
     "                    modifier = Modifier.fillMaxSize(),\n"
     "                    transitionSpec = {\n"
     "                        when {\n"
-    ""                            targetState == 6 && initialState != 6 -> {\n"
+    "                            targetState == 6 && initialState != 6 -> {\n"
 "                                (\n"
 "                                    slideInVertically(\n"
 "                                        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),\n"
