@@ -24,7 +24,7 @@ replace_once(
     "import androidx.compose.foundation.background\n",
     "import androidx.compose.animation.AnimatedContent\n"
     "import androidx.compose.animation.animateColorAsState\n"
-    "import androidx.compose.animation.animateFloatAsState\n"
+    "import androidx.compose.animation.core.animateFloatAsState\n"
     "import androidx.compose.animation.fadeIn\n"
     "import androidx.compose.animation.fadeOut\n"
     "import androidx.compose.animation.scaleIn\n"
