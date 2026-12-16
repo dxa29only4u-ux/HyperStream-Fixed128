@@ -509,7 +509,7 @@ replace_once(
 "                                    )\n"
 "                                )\n"
 "                            }\n"
-                            else -> {\n"
+"                            else -> {\n"
     "                                val direction = if (targetState >= initialState) 1 else -1\n"
     "                                (\n"
     "                                    slideInHorizontally(\n"
