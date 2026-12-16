@@ -4,11 +4,30 @@ target = Path("android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2
 source = target.read_text(encoding="utf-8")
 
 download_icon_import = "import androidx.compose.material.icons.filled.ArrowDownward" + chr(10)
+corner_radius_import = "import androidx.compose.ui.geometry.CornerRadius" + chr(10)
 if download_icon_import not in source:
     bolt_import = "import androidx.compose.material.icons.filled.Bolt" + chr(10)
     if source.count(bolt_import) != 1:
         raise SystemExit("Could not locate the Material icon import anchor.")
     source = source.replace(bolt_import, bolt_import + download_icon_import, 1)
+if corner_radius_import not in source:
+    size_import = "import androidx.compose.ui.geometry.Size" + chr(10)
+    if source.count(size_import) != 1:
+        raise SystemExit("Could not locate the Compose geometry import anchor.")
+    source = source.replace(size_import, size_import + corner_radius_import, 1)
+
+thread_count_anchor = '                    val activeThreads = (dm["activeThreads"] as? Number)?.toInt() ?: 0\n'
+thread_count_patch = (
+    thread_count_anchor
+    + '                    val maxThreads = (dm["maxThreads"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 256\n'
+)
+if source.count(thread_count_anchor) != 1:
+    raise SystemExit("Could not locate the active thread telemetry binding.")
+source = source.replace(thread_count_anchor, thread_count_patch, 1)
+call_anchor = '                        activeThreads = activeThreads,\n'
+if source.count(call_anchor) != 1:
+    raise SystemExit("Could not locate the speedometer active thread argument.")
+source = source.replace(call_anchor, call_anchor + '                        maxThreads = maxThreads,\n', 1)
 
 start_marker = "@Composable\nprivate fun PdmSpeedometerHeroCard("
 end_marker = "@Composable\nprivate fun HeroStatTile("
@@ -26,6 +45,7 @@ private fun PdmSpeedometerHeroCard(
     queuedCount: Int,
     doneCount: Int,
     activeThreads: Int,
+    maxThreads: Int,
     collapsed: Boolean,
     showConnectionMap: Boolean,
     hasActive: Boolean,
@@ -162,7 +182,7 @@ private fun PdmSpeedometerHeroCard(
                                     center
                                 ),
                                 startAngle = -90f,
-                                sweepAngle = 360f * (activeThreads / 256f).coerceIn(0f, 1f),
+                                sweepAngle = 360f * (activeThreads / maxThreads.toFloat()).coerceIn(0f, 1f),
                                 useCenter = false,
                                 style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
                             )
@@ -242,7 +262,7 @@ private fun PdmSpeedometerHeroCard(
                     }
 
                     Text(
-                        text = if (showConnectionMap) "$activeThreads / 256" else displayedSpeed,
+                        text = if (showConnectionMap) "$activeThreads / $maxThreads" else displayedSpeed,
                         color = Color(0xFFF5F5F6),
                         fontSize = 42.sp,
                         lineHeight = 48.sp,
@@ -250,7 +270,7 @@ private fun PdmSpeedometerHeroCard(
                         maxLines = 1
                     )
                     Text(
-                        text = if (showConnectionMap) "Up to 256 threads per download" else "Peak $displayedPeak Mbps",
+                        text = if (showConnectionMap) "$maxThreads configured thread slots" else "Peak $displayedPeak Mbps",
                         color = Color(0xFF777A82),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
@@ -258,7 +278,7 @@ private fun PdmSpeedometerHeroCard(
                     )
                     if (!showConnectionMap) {
                         Text(
-                            text = "$activeThreads active threads · up to 256 per download",
+                            text = "$activeThreads / $maxThreads active threads",
                             color = Color(0xFF777A82),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -268,24 +288,68 @@ private fun PdmSpeedometerHeroCard(
                 }
             }
 
-            // Thin cyan speed-level strip, matching the reference indicator.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF293140))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(if (showConnectionMap) (activeThreads / 256f).coerceIn(0f, 1f) else animatedFraction)
-                        .height(4.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF20E6D2), Color(0xFF159BDF))
-                            )
+            // 256-cell thread utilization map, normalized to the configured capacity.
+            val activeMapCells = (
+                (activeThreads.coerceAtLeast(0).toLong() * 256L + maxThreads.toLong() - 1L) /
+                    maxThreads.toLong()
+            ).toInt().coerceIn(0, 256)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "THREAD MAP",
+                        color = Color(0xFF8A929E),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF24D9D0))
                         )
-                )
+                        Text("Active", color = Color(0xFF8A929E), fontSize = 9.sp)
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 5.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF293140))
+                        )
+                        Text("Idle", color = Color(0xFF8A929E), fontSize = 9.sp)
+                    }
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                ) {
+                    val columns = 16
+                    val rows = 16
+                    val gap = 3.dp.toPx()
+                    val cellWidth = (size.width - gap * (columns - 1)) / columns
+                    val cellHeight = (size.height - gap * (rows - 1)) / rows
+                    repeat(columns * rows) { index ->
+                        val column = index % columns
+                        val row = index / columns
+                        drawRoundRect(
+                            color = if (index < activeMapCells) Color(0xFF24D9D0) else Color(0xFF293140),
+                            topLeft = Offset(
+                                column * (cellWidth + gap),
+                                row * (cellHeight + gap)
+                            ),
+                            size = Size(cellWidth, cellHeight),
+                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                        )
+                    }
+                }
             }
         }
     }
@@ -294,3 +358,58 @@ private fun PdmSpeedometerHeroCard(
 '''
 target.write_text(source[:start] + replacement + source[end:], encoding="utf-8")
 print("Replaced the old vertical blue speedometer card with the horizontal dark Mbps indicator.")
+
+def patch_file(path, replacements):
+    target = Path(path)
+    if not target.is_file():
+        raise SystemExit(f"Required Android source file is missing: {path}")
+    text = target.read_text(encoding="utf-8")
+    for old, new, label in replacements:
+        count = text.count(old)
+        if count != 1:
+            raise SystemExit(f"{path}: {label}: expected one anchor, found {count}")
+        text = text.replace(old, new, 1)
+        print(f"Applied {label}")
+    target.write_text(text, encoding="utf-8")
+
+
+# Aggregate the configured thread slots for all downloads currently running.
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/ui/screens/DownloadsScreen.kt",
+    [
+        (
+            "        state.activeThreadsTotal,\n        heroCollapsed,",
+            "        state.activeThreadsTotal,\n"
+            "        activeDownloads.sumOf { it.maxConnections.coerceAtLeast(1) },\n"
+            "        heroCollapsed,",
+            "recompose hero when thread capacity changes",
+        ),
+        (
+            "            activeThreads = state.activeThreadsTotal,\n            collapsed = heroCollapsed,",
+            "            activeThreads = state.activeThreadsTotal,\n"
+            "            maxThreads = activeDownloads.sumOf { it.maxConnections.coerceAtLeast(1) }\n"
+            "                .coerceAtLeast(state.settings.maxConnections.coerceAtLeast(1)),\n"
+            "            collapsed = heroCollapsed,",
+            "pass total configured capacity of active downloads",
+        ),
+    ],
+)
+
+patch_file(
+    "android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2uiProtocol.kt",
+    [
+        (
+            "        activeThreads: Int,\n        collapsed: Boolean,",
+            "        activeThreads: Int,\n        maxThreads: Int,\n        collapsed: Boolean,",
+            "accept maximum thread capacity",
+        ),
+        (
+            '                "activeThreads" to activeThreads,\n                "collapsed" to collapsed,',
+            '                "activeThreads" to activeThreads,\n'
+            '                "maxThreads" to maxThreads,\n'
+            '                "collapsed" to collapsed,',
+            "publish max thread capacity to renderer",
+        ),
+    ],
+)
+
