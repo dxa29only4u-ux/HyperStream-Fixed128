@@ -602,7 +602,7 @@ browser_replace_once(
     "    var fileChooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }\n"
     "    var browserWebViewReady by remember { mutableStateOf(false) }\n"
     "    LaunchedEffect(Unit) {\n"
-    "        delay(620)\n"
+    "        delay(850)\n"
     "        browserWebViewReady = true\n"
     "    }\n",
     "defer WebView initialization until fullscreen entrance completes",
