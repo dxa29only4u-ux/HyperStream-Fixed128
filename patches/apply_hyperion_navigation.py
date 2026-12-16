@@ -219,13 +219,13 @@ if "AnimatedVisibility(" not in source[top_bar_start:top_app_bar_start]:
         + """AnimatedVisibility(
                     visible = selectedTab != 6,
                     enter = slideInVertically(
-                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing),
                         initialOffsetY = { height -> -height / 2 }
-                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    ) + fadeIn(animationSpec = tween(durationMillis = 480)),
                     exit = slideOutVertically(
-                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
                         targetOffsetY = { height -> -height }
-                    ) + fadeOut(animationSpec = tween(durationMillis = 200))
+                    ) + fadeOut(animationSpec = tween(durationMillis = 460))
                 ) {
                 """
         + source[top_app_bar_start:]
@@ -262,13 +262,13 @@ new_bottom = r'''            bottomBar = {
                 AnimatedVisibility(
                     visible = selectedTab != 6,
                     enter = slideInVertically(
-                        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
                         initialOffsetY = { height -> height / 2 }
-                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    ) + fadeIn(animationSpec = tween(durationMillis = 480)),
                     exit = slideOutVertically(
-                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing),
                         targetOffsetY = { height -> height }
-                    ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                    ) + fadeOut(animationSpec = tween(durationMillis = 480))
                 ) {
                 val activeCount = state.downloads.count {
                     it.status == "Downloading" || it.status == "Probing"
@@ -485,46 +485,46 @@ replace_once(
     "                        when {\n"
     "                            targetState == 6 && initialState != 6 -> {\n"
     "                                (slideInVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),\n"
+    "                                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),\n"
     "                                    initialOffsetY = { fullHeight -> fullHeight }\n"
     "                                ) +\n"
     "                                fadeIn(\n"
-    "                                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleIn(\n"
     "                                    initialScale = 0.965f,\n"
-    "                                    animationSpec = tween(durationMillis = 310, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing)\n"
     "                                )) togetherWith (\n"
     "                                fadeOut(\n"
-    "                                    animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleOut(\n"
     "                                    targetScale = 0.975f,\n"
-    "                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)\n"
     "                                ))\n"
     "                            }\n"
     "                            initialState == 6 && targetState != 6 -> {\n"
     "                                (slideInHorizontally(\n"
-    "                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),\n"
+    "                                    animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),\n"
     "                                    initialOffsetX = { fullWidth -> 0 }\n"
     "                                ) +\n"
     "                                fadeIn(\n"
-    "                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleIn(\n"
     "                                    initialScale = 0.975f,\n"
-    "                                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)\n"
     "                                )) togetherWith (\n"
     "                                slideOutVertically(\n"
-    "                                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),\n"
+    "                                    animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),\n"
     "                                    targetOffsetY = { fullHeight -> fullHeight }\n"
     "                                ) +\n"
     "                                fadeOut(\n"
-    "                                    animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 440, easing = FastOutSlowInEasing)\n"
     "                                ) +\n"
     "                                scaleOut(\n"
     "                                    targetScale = 0.985f,\n"
-    "                                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)\n"
+    "                                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)\n"
     "                                ))\n"
     "                            }\n"
     "                            else -> {\n"
