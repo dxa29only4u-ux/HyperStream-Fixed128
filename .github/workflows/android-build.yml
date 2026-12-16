@@ -12,7 +12,7 @@ on:
       - "README.md"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -77,9 +77,19 @@ jobs:
         working-directory: source
         run: gradle -p android :app:assembleRelease
 
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Hyperion-arm64
-          path: source/android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          tag_name: hyperion-build-${{ github.run_number }}
+          name: Hyperion Build #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            Automated ARM64 release build.
+
+            - Build: #${{ github.run_number }}
+            - Commit: ${{ github.sha }}
+          files: source/android/app/build/outputs/apk/release/*.apk
+          draft: false
+          prerelease: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
