@@ -23,11 +23,19 @@ def replace_once(old: str, new: str, label: str) -> None:
 replace_once(
     "import androidx.compose.foundation.background\n",
     "import androidx.compose.animation.AnimatedContent\n"
+    "import androidx.compose.animation.animateColorAsState\n"
+    "import androidx.compose.animation.animateFloatAsState\n"
+    "import androidx.compose.animation.fadeIn\n"
+    "import androidx.compose.animation.fadeOut\n"
+    "import androidx.compose.animation.scaleIn\n"
+    "import androidx.compose.animation.scaleOut\n"
 
     "import androidx.compose.animation.slideInHorizontally\n"
     "import androidx.compose.animation.slideOutHorizontally\n"
     "import androidx.compose.animation.togetherWith\n"
     "import androidx.compose.animation.core.tween\n"
+    "import androidx.compose.animation.core.spring\n"
+    "import androidx.compose.animation.core.Spring\n"
     "import androidx.compose.animation.core.FastOutSlowInEasing\n"
     "import androidx.compose.foundation.background\n",
     "animated tab transition imports",
@@ -81,6 +89,7 @@ replace_once(
 replace_once(
     "import androidx.compose.ui.graphics.Color\n",
     "import androidx.compose.ui.graphics.Color\n"
+    "import androidx.compose.ui.graphics.graphicsLayer\n"
     "import androidx.compose.ui.graphics.vector.ImageVector\n",
     "ImageVector import",
 )
@@ -98,31 +107,54 @@ private fun HyperionPillNavigationItem(
     badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
+    val selectionProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "HyperionNavSelection"
+    )
+    val selectionColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+        label = "HyperionNavSelectionColor"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "HyperionNavIconTint"
+    )
+
     Box(
         modifier = modifier.height(68.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Clip before clickable so the press ripple stays circular.
+        // Animate the selection surface and icon together, without scaling the touch target.
         Box(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
-                    } else {
-                        Color.Transparent
-                    }
-                )
+                .background(selectionColor)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (selected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(27.dp)
+                tint = iconTint,
+                modifier = Modifier
+                    .size(27.dp)
+                    .graphicsLayer {
+                        val scale = 0.94f + (selectionProgress * 0.06f)
+                        scaleX = scale
+                        scaleY = scale
+                    }
             )
         }
 
@@ -385,7 +417,7 @@ replace_once(
     "                                    change.consume()\n"
     "                                },\n"
     "                                onDragEnd = {\n"
-    "                                    val threshold = size.width * 0.09f\n"
+    "                                    val threshold = size.width * 0.075f\n"
     "                                    when {\n"
     "                                        dragDistance <= -threshold -> selectedTab = (selectedTab + 1).coerceAtMost(4)\n"
     "                                        dragDistance >= threshold -> selectedTab = (selectedTab - 1).coerceAtLeast(0)\n"
@@ -402,13 +434,30 @@ replace_once(
     "                    modifier = Modifier.fillMaxSize(),\n"
     "                    transitionSpec = {\n"
     "                        val direction = if (targetState >= initialState) 1 else -1\n"
-    "                        slideInHorizontally(\n"
-    "                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),\n"
-    "                            initialOffsetX = { fullWidth -> direction * fullWidth / 10 }\n"
-    "                        ) togetherWith\n"
-    "                        slideOutHorizontally(\n"
-    "                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),\n"
-    "                            targetOffsetX = { fullWidth -> -direction * fullWidth / 10 }\n"
+    "                        (\n"
+    "                            slideInHorizontally(\n"
+    "                                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),\n"
+    "                                initialOffsetX = { fullWidth -> direction * fullWidth / 7 }\n"
+    "                            ) +\n"
+    "                            fadeIn(\n"
+    "                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)\n"
+    "                            ) +\n"
+    "                            scaleIn(\n"
+    "                                initialScale = 0.985f,\n"
+    "                                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)\n"
+    "                            )\n"
+    "                        ) togetherWith (\n"
+    "                            slideOutHorizontally(\n"
+    "                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),\n"
+    "                                targetOffsetX = { fullWidth -> -direction * fullWidth / 10 }\n"
+    "                            ) +\n"
+    "                            fadeOut(\n"
+    "                                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)\n"
+    "                            ) +\n"
+    "                            scaleOut(\n"
+    "                                targetScale = 0.995f,\n"
+    "                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)\n"
+    "                            )\n"
     "                        )\n"
     "                    },\n"
     "                    label = \"HyperionTabTransition\"\n"
