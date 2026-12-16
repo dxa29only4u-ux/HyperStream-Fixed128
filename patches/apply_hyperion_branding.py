@@ -107,39 +107,73 @@ replace_exact(
 repo_assets = Path("../assets")
 res = Path("android/app/src/main/res")
 
-# Use the supplied raster artwork directly. Do not approximate the mark with
-# vector paths: the bitmap is the authoritative launcher artwork.
-logo_source = repo_assets / "hyperion-logo.webp"
-if not logo_source.is_file():
-    raise SystemExit(f"Missing supplied Hyperion logo image: {logo_source}")
-
-logo_drawable = res / "drawable-nodpi/hyperion_logo.webp"
-logo_drawable.parent.mkdir(parents=True, exist_ok=True)
-logo_drawable.write_bytes(logo_source.read_bytes())
-print(f"Installed supplied logo bitmap: {logo_drawable}")
-
-# Provide bitmap fallbacks for launchers that do not load adaptive icons.
-for icon_name in ("ic_launcher", "ic_launcher_round"):
-    fallback = res / f"mipmap-nodpi/{icon_name}.webp"
-    fallback.parent.mkdir(parents=True, exist_ok=True)
-    fallback.write_bytes(logo_source.read_bytes())
-    print(f"Installed {fallback}")
-
-targets = {
-    repo_assets / "hyperion-foreground.xml": res / "drawable/ic_launcher_foreground.xml",
-    repo_assets / "hyperion-adaptive-icon.xml": res / "mipmap-anydpi-v26/ic_launcher.xml",
+# The two supplied PNGs are the authoritative launcher assets. Keep them as
+# PNGs end-to-end; never substitute the older WebP preview or redraw the mark.
+icon_sources = {
+    "ic_launcher": repo_assets / "ic_launcher.png",
+    "ic_launcher_round": repo_assets / "ic_launcher_round.png",
 }
-for source, target in targets.items():
+for icon_name, source in icon_sources.items():
     if not source.is_file():
-        raise SystemExit(f"Missing Hyperion brand asset: {source}")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-    print(f"Installed {target}")
+        raise SystemExit(f"Missing supplied launcher image: {source}")
 
-round_icon = res / "mipmap-anydpi-v26/ic_launcher_round.xml"
-round_icon.write_text(
-    (repo_assets / "hyperion-adaptive-icon.xml").read_text(encoding="utf-8"),
-    encoding="utf-8",
+    image = source.read_bytes()
+
+    # Legacy launcher bitmap resources.
+    for density in ("mipmap-nodpi", "mipmap-xxxhdpi"):
+        target = res / density / f"{icon_name}.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(image)
+        print(f"Installed supplied PNG: {target}")
+
+    # Adaptive-icon background uses the matching square/round source image.
+    background_name = (
+        "hyperion_launcher_background.png"
+        if icon_name == "ic_launcher"
+        else "hyperion_launcher_round_background.png"
+    )
+    background = res / "drawable-nodpi" / background_name
+    background.parent.mkdir(parents=True, exist_ok=True)
+    background.write_bytes(image)
+    print(f"Installed adaptive icon bitmap: {background}")
+
+# Keep the adaptive foreground transparent so Android displays the supplied
+# complete PNG unchanged beneath the device's normal adaptive-icon mask.
+foreground_source = repo_assets / "hyperion-foreground.xml"
+if not foreground_source.is_file():
+    raise SystemExit(f"Missing Hyperion adaptive foreground: {foreground_source}")
+foreground_target = res / "drawable/ic_launcher_foreground.xml"
+foreground_target.parent.mkdir(parents=True, exist_ok=True)
+foreground_target.write_text(
+    foreground_source.read_text(encoding="utf-8"), encoding="utf-8"
 )
 
-print("Hyperion branding applied using the supplied launcher image.")
+adaptive_source = repo_assets / "hyperion-adaptive-icon.xml"
+if not adaptive_source.is_file():
+    raise SystemExit(f"Missing Hyperion adaptive icon template: {adaptive_source}")
+adaptive_template = adaptive_source.read_text(encoding="utf-8")
+expected_background = "@drawable/hyperion_launcher_background"
+if adaptive_template.count(expected_background) != 1:
+    raise SystemExit(
+        "Adaptive icon template must reference @drawable/hyperion_launcher_background once."
+    )
+
+adaptive_dir = res / "mipmap-anydpi-v26"
+adaptive_dir.mkdir(parents=True, exist_ok=True)
+(adaptive_dir / "ic_launcher.xml").write_text(
+    adaptive_template, encoding="utf-8"
+)
+round_template = adaptive_template.replace(
+    expected_background, "@drawable/hyperion_launcher_round_background", 1
+)
+(adaptive_dir / "ic_launcher_round.xml").write_text(
+    round_template, encoding="utf-8"
+)
+
+# Remove the old generated WebP drawable so it cannot be mistaken for the
+# active launcher artwork in later maintenance.
+old_logo = res / "drawable-nodpi/hyperion_logo.webp"
+if old_logo.exists():
+    old_logo.unlink()
+
+print("Hyperion branding applied using the two supplied launcher PNGs.")
