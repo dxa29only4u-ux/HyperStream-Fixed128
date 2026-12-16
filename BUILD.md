@@ -23,7 +23,7 @@ The Android UI allows the user to select a value from 1 through 256 for the defa
 
 ## Branding and compatibility
 
-The launcher icon uses the supplied Hyperion logo artwork directly as a raster image (WebP lossless, resized from the original to 256 × 256 for app-icon use). It is not redrawn as vector paths. The app label is **Hyperion**.
+The launcher icon uses the two supplied PNG files, `assets/ic_launcher.png` and `assets/ic_launcher_round.png`, directly as the square and round app icons. The build copies those original PNG bytes into the Android launcher bitmap resources and uses the matching PNG as each adaptive icon background; it does not substitute the older WebP preview or redraw the artwork. The app label is **Hyperion**.
 
 Hyperion uses the distinct application ID `com.hyperion.downloadmanager`, allowing it to be installed alongside HyperStream. The Kotlin namespace remains `com.hyperstream.downloadmanager` to preserve JNI/native compatibility. The Shizuku Doze whitelist target is updated to the new Hyperion application ID.
 
