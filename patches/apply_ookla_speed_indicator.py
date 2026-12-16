@@ -3,9 +3,9 @@ from pathlib import Path
 target = Path("android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2uiRenderer.kt")
 source = target.read_text(encoding="utf-8")
 
-download_icon_import = "import androidx.compose.material.icons.filled.ArrowDownward\\n"
+download_icon_import = "import androidx.compose.material.icons.filled.ArrowDownward" + chr(10)
 if download_icon_import not in source:
-    bolt_import = "import androidx.compose.material.icons.filled.Bolt\\n"
+    bolt_import = "import androidx.compose.material.icons.filled.Bolt" + chr(10)
     if source.count(bolt_import) != 1:
         raise SystemExit("Could not locate the Material icon import anchor.")
     source = source.replace(bolt_import, bolt_import + download_icon_import, 1)
