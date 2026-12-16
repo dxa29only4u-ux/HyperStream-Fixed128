@@ -188,12 +188,18 @@ overlay = """
             }
         }
 """
-source = replace_once(
-    source,
-    "\n        }\n    }\n}\n",
-    "\n        }\n" + overlay + "        }\n    }\n}\n",
-    "install persistent animated Browser overlay",
+tail_anchor = "\n        }\n    }\n}\n"
+tail_index = source.rfind(tail_anchor)
+if tail_index < 0:
+    raise SystemExit("Could not locate the final Scaffold/Theme closing sequence")
+source = (
+    source[:tail_index]
+    + "\n        }\n"
+    + overlay
+    + "        }\n    }\n}\n"
+    + source[tail_index + len(tail_anchor):]
 )
+print("Applied install persistent animated Browser overlay")
 
 APP.write_text(source, encoding="utf-8")
 print("Browser now animates as a single overlay without changing Scaffold measurements.")
