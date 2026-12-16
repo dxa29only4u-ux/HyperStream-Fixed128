@@ -3,6 +3,13 @@ from pathlib import Path
 target = Path("android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2uiRenderer.kt")
 source = target.read_text(encoding="utf-8")
 
+download_icon_import = "import androidx.compose.material.icons.filled.ArrowDownward\\n"
+if download_icon_import not in source:
+    bolt_import = "import androidx.compose.material.icons.filled.Bolt\\n"
+    if source.count(bolt_import) != 1:
+        raise SystemExit("Could not locate the Material icon import anchor.")
+    source = source.replace(bolt_import, bolt_import + download_icon_import, 1)
+
 start_marker = "@Composable\nprivate fun PdmSpeedometerHeroCard("
 end_marker = "@Composable\nprivate fun HeroStatTile("
 if source.count(start_marker) != 1 or source.count(end_marker) != 1:
@@ -179,22 +186,25 @@ private fun PdmSpeedometerHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Surface(
-                            modifier = Modifier.size(27.dp),
+                            modifier = Modifier.size(30.dp),
                             shape = CircleShape,
                             color = Color.Transparent,
                             border = BorderStroke(1.5.dp, Color(0xFF24D9D0))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "↓",
-                                    color = Color(0xFF24D9D0),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Medium
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDownward,
+                                    contentDescription = "Download speed",
+                                    tint = Color(0xFF24D9D0),
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                         Text(
-                            text = if (showConnectionMap) "Koneksi Aktif" else "Unduhan Mbps",
+                            text = if (showConnectionMap) "Active Threads" else "Download Speed",
                             color = Color(0xFFB5B5B8),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
@@ -240,11 +250,21 @@ private fun PdmSpeedometerHeroCard(
                         maxLines = 1
                     )
                     Text(
-                        text = if (showConnectionMap) "worker aktif" else "Peak $displayedPeak Mbps",
+                        text = if (showConnectionMap) "Up to 256 threads per download" else "Peak $displayedPeak Mbps",
                         color = Color(0xFF777A82),
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
                     )
+                    if (!showConnectionMap) {
+                        Text(
+                            text = "$activeThreads active threads · up to 256 per download",
+                            color = Color(0xFF777A82),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
