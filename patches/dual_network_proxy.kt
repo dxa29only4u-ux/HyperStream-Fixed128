@@ -8,25 +8,32 @@ import android.net.NetworkRequest
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Local SOCKS5 bridge for multi-network downloads.
- * Each SOCKS CONNECT uses an Android Network-specific SocketFactory, so
- * Wi-Fi and cellular sockets coexist without changing the process-wide route.
+ *
+ * Each SOCKS CONNECT is pinned to one Android Network. New connections are
+ * assigned adaptively using each path's observed download throughput, active
+ * connection count, recent connection failures, and reported link capacity.
  */
 internal object DualNetworkProxy {
     private val lock = Any()
     private val workers = Executors.newCachedThreadPool { task ->
         Thread(task, "hyperion-dual-network").apply { isDaemon = true }
     }
-    private val nextNetwork = AtomicInteger(0)
+    private val pathMetrics = ConcurrentHashMap<Network, PathMetrics>()
 
     @Volatile private var server: ServerSocket? = null
     @Volatile private var manager: ConnectivityManager? = null
@@ -36,6 +43,95 @@ internal object DualNetworkProxy {
 
     val isRunning: Boolean get() = server?.isClosed == false
     val port: Int get() = server?.localPort ?: 0
+
+    /**
+     * Tracks aggregate bytes delivered through one physical path. The EWMA
+     * smooths short bursts so one fast or slow sample does not immediately
+     * swing all newly-created download connections to the other interface.
+     */
+    private class PathMetrics {
+        val activeConnections = AtomicInteger(0)
+
+        private var windowStartedAtNs = 0L
+        private var windowBytes = 0L
+        private var measuredDownstreamBps = 0.0
+        private var lastSampleAtNs = 0L
+        private var recentFailures = 0
+        private var lastFailureAtNs = 0L
+        private var connectLatencyMs = 0.0
+
+        @Synchronized
+        fun recordDownloaded(bytes: Int, nowNs: Long) {
+            if (windowStartedAtNs == 0L) windowStartedAtNs = nowNs
+            windowBytes += bytes.toLong()
+            updateThroughputSample(nowNs)
+        }
+
+        @Synchronized
+        fun recordConnectSuccess(latencyMs: Double) {
+            connectLatencyMs = if (connectLatencyMs <= 0.0) {
+                latencyMs
+            } else {
+                connectLatencyMs * 0.75 + latencyMs * 0.25
+            }
+            recentFailures = 0
+            lastFailureAtNs = 0L
+        }
+
+        @Synchronized
+        fun recordConnectFailure(nowNs: Long) {
+            recentFailures = min(recentFailures + 1, 4)
+            lastFailureAtNs = nowNs
+        }
+
+        @Synchronized
+        fun selectionScore(advertisedDownstreamBps: Double, nowNs: Long): Double {
+            updateThroughputSample(nowNs)
+            val active = max(0, activeConnections.get())
+            val hasFreshMeasurement =
+                active > 0 &&
+                measuredDownstreamBps > 0.0 &&
+                lastSampleAtNs > 0L &&
+                nowNs - lastSampleAtNs <= 8_000_000_000L
+
+            val capacity = if (hasFreshMeasurement) {
+                measuredDownstreamBps
+            } else {
+                max(advertisedDownstreamBps, 1_000_000.0)
+            }
+
+            val failuresAreRecent =
+                lastFailureAtNs > 0L && nowNs - lastFailureAtNs <= 20_000_000_000L
+            val failurePenalty = if (failuresAreRecent) {
+                1.0 + recentFailures * 0.75
+            } else {
+                1.0
+            }
+            val latencyPenalty = 1.0 + min(connectLatencyMs, 1_500.0) / 1_500.0 * 0.2
+
+            // Estimate the capacity available to one more connection on this path.
+            return capacity / (active + 1.0) / failurePenalty / latencyPenalty
+        }
+
+        private fun updateThroughputSample(nowNs: Long) {
+            if (windowStartedAtNs == 0L) return
+            val elapsedNs = nowNs - windowStartedAtNs
+            if (elapsedNs < 750_000_000L) return
+
+            val sampleBps = windowBytes.toDouble() * 1_000_000_000.0 / elapsedNs.toDouble()
+            measuredDownstreamBps = if (measuredDownstreamBps <= 0.0) {
+                sampleBps
+            } else {
+                measuredDownstreamBps * 0.70 + sampleBps * 0.30
+            }
+            lastSampleAtNs = nowNs
+            windowStartedAtNs = nowNs
+            windowBytes = 0L
+        }
+    }
+
+    private fun metricsFor(network: Network): PathMetrics =
+        pathMetrics.computeIfAbsent(network) { PathMetrics() }
 
     fun start(context: Context): Int = synchronized(lock) {
         server?.takeIf { !it.isClosed }?.let { return@synchronized it.localPort }
@@ -118,6 +214,7 @@ internal object DualNetworkProxy {
         cellularCallback = null
         requestedCellular = null
         availableNetworks = emptyList()
+        pathMetrics.clear()
         manager = null
         runCatching { server?.close() }
         server = null
@@ -189,38 +286,53 @@ internal object DualNetworkProxy {
                     }
                 }
                 val destinationPort = (input.readUnsignedByte() shl 8) or input.readUnsignedByte()
-                val candidates = networkCandidates()
+                val candidates = prioritizeNetworks(networkCandidates())
                 if (candidates.isEmpty()) {
                     reply(output, 4)
                     return
                 }
 
                 var upstream: Socket? = null
-                for (network in rotate(candidates)) {
+                var selectedMetrics: PathMetrics? = null
+                for (network in candidates) {
+                    val metrics = metricsFor(network)
+                    val startedAtNs = System.nanoTime()
+                    var socket: Socket? = null
                     try {
                         val address = if (host.contains(':') || host.matches(Regex("[0-9.]+"))) {
                             InetAddress.getByName(host)
                         } else {
                             network.getAllByName(host).first()
                         }
-                        val socket = network.socketFactory.createSocket()
+                        socket = network.socketFactory.createSocket()
                         socket.connect(InetSocketAddress(address, destinationPort), 12_000)
+                        metrics.recordConnectSuccess((System.nanoTime() - startedAtNs) / 1_000_000.0)
+                        metrics.activeConnections.incrementAndGet()
+                        selectedMetrics = metrics
                         upstream = socket
                         break
                     } catch (_: Exception) {
-                        // Try the other available physical network.
+                        runCatching { socket?.close() }
+                        metrics.recordConnectFailure(System.nanoTime())
+                        // Try the next-best available path.
                     }
                 }
 
                 val remote = upstream
-                if (remote == null) {
+                val path = selectedMetrics
+                if (remote == null || path == null) {
                     reply(output, 4)
                     return
                 }
-                remote.use {
-                    local.soTimeout = 0
-                    reply(output, 0)
-                    tunnel(local, remote)
+
+                try {
+                    remote.use {
+                        local.soTimeout = 0
+                        reply(output, 0)
+                        tunnel(local, remote, path)
+                    }
+                } finally {
+                    path.activeConnections.decrementAndGet()
                 }
             } catch (_: EOFException) {
                 // Client closed during SOCKS negotiation.
@@ -230,15 +342,20 @@ internal object DualNetworkProxy {
         }
     }
 
+    private fun prioritizeNetworks(candidates: List<Network>): List<Network> {
+        if (candidates.size < 2) return candidates
+        val cm = manager
+        val nowNs = System.nanoTime()
+        return candidates.sortedByDescending { network ->
+            val caps = cm?.getNetworkCapabilities(network)
+            val advertisedBps = (caps?.linkDownstreamBandwidthKbps ?: 0).toDouble() * 125.0
+            metricsFor(network).selectionScore(advertisedBps, nowNs)
+        }
+    }
+
     private fun networkCandidates(): List<Network> {
         refreshNetworks()
         return availableNetworks
-    }
-
-    private fun rotate(items: List<Network>): List<Network> {
-        if (items.size < 2) return items
-        val start = Math.floorMod(nextNetwork.getAndIncrement(), items.size)
-        return items.indices.map { items[(start + it) % items.size] }
     }
 
     private fun reply(output: DataOutputStream, status: Int) {
@@ -246,7 +363,7 @@ internal object DualNetworkProxy {
         output.flush()
     }
 
-    private fun tunnel(local: Socket, remote: Socket) {
+    private fun tunnel(local: Socket, remote: Socket, path: PathMetrics) {
         val done = CountDownLatch(2)
         workers.execute {
             try {
@@ -259,7 +376,7 @@ internal object DualNetworkProxy {
         }
         workers.execute {
             try {
-                remote.getInputStream().copyTo(local.getOutputStream())
+                copyDownloaded(remote.getInputStream(), local.getOutputStream(), path)
             } catch (_: Exception) {
             } finally {
                 runCatching { local.shutdownOutput() }
@@ -267,5 +384,15 @@ internal object DualNetworkProxy {
             }
         }
         done.await()
+    }
+
+    private fun copyDownloaded(input: InputStream, output: OutputStream, path: PathMetrics) {
+        val buffer = ByteArray(32 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return
+            output.write(buffer, 0, count)
+            path.recordDownloaded(count, System.nanoTime())
+        }
     }
 }
