@@ -83,6 +83,31 @@ patch(
 )
 
 
+# A shared reqwest client otherwise pools idle keep-alive sockets. That lets several
+# download workers reuse one already-selected network path. In Dual Network mode, close
+# idle pooled sockets so each parallel segment opens a fresh SOCKS CONNECT; the bridge
+# can then distribute those independent connections across Wi-Fi and cellular.
+patch(
+    "upstream/crates/engine/src/download.rs",
+    [
+        (
+            '''        .pool_max_idle_per_host(opts.connections() as usize)''',
+            '''        .pool_max_idle_per_host(
+            if matches!(
+                &opts.proxy,
+                Proxy::Manual { url, .. } if url.starts_with("socks5h://127.0.0.1:")
+            ) {
+                0
+            } else {
+                opts.connections() as usize
+            },
+        )''',
+            "disable idle connection reuse in Dual Network mode",
+        ),
+    ],
+)
+
+
 # Native controller command and state for the runtime SOCKS endpoint.
 patch(
     "upstream/crates/android-ffi/src/controller.rs",
