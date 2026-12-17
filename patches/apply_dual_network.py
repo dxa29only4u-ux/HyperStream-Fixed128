@@ -341,7 +341,7 @@ import com.hyperstream.downloadmanager.core.SettingsUi''',
                         )
                     }
                     Text(
-                        text = "Uses mobile data and may incur carrier charges. VPN and custom proxy modes are not supported together with Dual Network. Existing downloads keep their current route until they finish.",
+                        text = "Uses mobile data and may incur carrier charges. VPN and custom proxy modes are not supported together with Dual Network. Changing the mode can interrupt active downloads; their partial data remains resumable.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
