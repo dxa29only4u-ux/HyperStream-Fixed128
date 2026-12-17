@@ -12,6 +12,7 @@ Hyperion is a customized Android download manager build focused on configurable 
 - **1–256 connections:** choose a connection count for the default setting and individual downloads. The actual number of active connections depends on range support, file size, and server/CDN limits.
 - **Buzzheavier browser handoff:** the in-app browser resolves the page's own download endpoint and passes the resulting signed URL to the native downloader. Complete any site or Cloudflare challenge in the browser before retrying.
 - **Shizuku Enhanced Mode:** optional integration for supported Shizuku-backed operations.
+- **Dual Network (opt-in):** routes parallel HTTP/HTTPS download connections across Android Wi-Fi and cellular networks through a local SOCKS5 bridge. Mobile data may incur carrier charges; VPN and custom proxy configurations are not supported while this mode is enabled.
 - **ARM64 build:** the current workflow assembles the Android ARM64 release APK.
 
 ## Build
