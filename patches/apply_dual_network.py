@@ -205,9 +205,32 @@ patch(
                     http: true,
                     https: true,
                 };
+                // The Wi-Fi and cellular paths naturally have different per-connection
+                // rates. Do not let the engine shed slower-but-healthy workers simply
+                // because they are assigned to the lower-capacity network.
+                opts.shed_slow = false;
             }
             let is_yt = effective_url.contains("googlevideo.com");''',
             "apply dual-network route to HTTP downloads",
+        ),
+    ],
+)
+
+
+# Keep a retrying worker in the active slot count: it is still a live download
+# worker reconnecting after a transient failure, not a retired thread.
+patch(
+    "upstream/crates/android-ffi/src/controller.rs",
+    [
+        (
+            '''                                    mdm_engine::download::ConnStatus::Receiving
+                                        | mdm_engine::download::ConnStatus::Connecting
+                                )''',
+            '''                                    mdm_engine::download::ConnStatus::Receiving
+                                        | mdm_engine::download::ConnStatus::Connecting
+                                        | mdm_engine::download::ConnStatus::Retrying(_)
+                                )''',
+            "count retrying workers as active slots",
         ),
     ],
 )
