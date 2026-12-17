@@ -25,8 +25,8 @@ import kotlin.math.min
  * Local SOCKS5 bridge for multi-network downloads.
  *
  * Each SOCKS CONNECT is pinned to one Android Network. New connections are
- * assigned adaptively using each path's observed download throughput, active
- * connection count, recent connection failures, and reported link capacity.
+ * assigned with smooth weighted round-robin using observed download throughput,
+ * reported link capacity, connection latency, and recent connection failures.
  */
 internal object DualNetworkProxy {
     private val lock = Any()
@@ -34,6 +34,8 @@ internal object DualNetworkProxy {
         Thread(task, "hyperion-dual-network").apply { isDaemon = true }
     }
     private val pathMetrics = ConcurrentHashMap<Network, PathMetrics>()
+    private val schedulerLock = Any()
+    private val schedulerCredits = HashMap<Network, Double>()
 
     @Volatile private var server: ServerSocket? = null
     @Volatile private var manager: ConnectivityManager? = null
@@ -85,7 +87,7 @@ internal object DualNetworkProxy {
         }
 
         @Synchronized
-        fun selectionScore(advertisedDownstreamBps: Double, nowNs: Long): Double {
+        fun selectionWeight(advertisedDownstreamBps: Double, nowNs: Long): Double {
             updateThroughputSample(nowNs)
             val active = max(0, activeConnections.get())
             val hasFreshMeasurement =
@@ -94,10 +96,15 @@ internal object DualNetworkProxy {
                 lastSampleAtNs > 0L &&
                 nowNs - lastSampleAtNs <= 8_000_000_000L
 
+            // Prefer measured throughput when it is available, but retain a floor
+            // based on Android's reported link capacity. This prevents a lightly
+            // loaded path from being assigned almost no work just because it has
+            // not yet accumulated enough download traffic to produce a good sample.
+            val advertised = max(advertisedDownstreamBps, 1_000_000.0)
             val capacity = if (hasFreshMeasurement) {
-                measuredDownstreamBps
+                max(measuredDownstreamBps, advertised * 0.35)
             } else {
-                max(advertisedDownstreamBps, 1_000_000.0)
+                advertised
             }
 
             val failuresAreRecent =
@@ -109,8 +116,9 @@ internal object DualNetworkProxy {
             }
             val latencyPenalty = 1.0 + min(connectLatencyMs, 1_500.0) / 1_500.0 * 0.2
 
-            // Estimate the capacity available to one more connection on this path.
-            return capacity / (active + 1.0) / failurePenalty / latencyPenalty
+            // Keep the weight proportional to path capacity; smooth weighted
+            // round-robin below distributes independent TCP connections by this ratio.
+            return capacity / failurePenalty / latencyPenalty
         }
 
         private fun updateThroughputSample(nowNs: Long) {
@@ -215,6 +223,7 @@ internal object DualNetworkProxy {
         requestedCellular = null
         availableNetworks = emptyList()
         pathMetrics.clear()
+        synchronized(schedulerLock) { schedulerCredits.clear() }
         manager = null
         runCatching { server?.close() }
         server = null
@@ -342,15 +351,49 @@ internal object DualNetworkProxy {
         }
     }
 
+    /**
+     * Smooth weighted round-robin assigns successive TCP connections in proportion
+     * to each network's estimated capacity. For example, weights 3:8 produce
+     * approximately three Wi-Fi connections for every eight cellular connections,
+     * instead of sending every new connection to whichever path currently scores
+     * highest. Remaining paths are retained as fallbacks if the selected path fails.
+     */
     private fun prioritizeNetworks(candidates: List<Network>): List<Network> {
         if (candidates.size < 2) return candidates
         val cm = manager
         val nowNs = System.nanoTime()
-        return candidates.sortedByDescending { network ->
+        val weights = candidates.associateWith { network ->
             val caps = cm?.getNetworkCapabilities(network)
             val advertisedBps = (caps?.linkDownstreamBandwidthKbps ?: 0).toDouble() * 125.0
-            metricsFor(network).selectionScore(advertisedBps, nowNs)
+            metricsFor(network).selectionWeight(advertisedBps, nowNs).coerceAtLeast(1.0)
         }
+
+        val selected = synchronized(schedulerLock) {
+            val candidateSet = candidates.toSet()
+            schedulerCredits.keys.retainAll(candidateSet)
+
+            var totalWeight = 0.0
+            var bestNetwork: Network? = null
+            var bestCredit = Double.NEGATIVE_INFINITY
+            for (network in candidates) {
+                val weight = weights[network] ?: 1.0
+                val credit = (schedulerCredits[network] ?: 0.0) + weight
+                schedulerCredits[network] = credit
+                totalWeight += weight
+                if (credit > bestCredit) {
+                    bestCredit = credit
+                    bestNetwork = network
+                }
+            }
+
+            val winner = bestNetwork ?: candidates.first()
+            schedulerCredits[winner] = (schedulerCredits[winner] ?: 0.0) - totalWeight
+            winner
+        }
+
+        return listOf(selected) + candidates
+            .filter { it != selected }
+            .sortedByDescending { weights[it] ?: 0.0 }
     }
 
     private fun networkCandidates(): List<Network> {
