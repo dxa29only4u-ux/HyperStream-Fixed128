@@ -126,6 +126,13 @@ internal object DualNetworkProxy {
     private fun refreshNetworks() {
         val cm = manager ?: return
         val all = runCatching { cm.allNetworks.toList() }.getOrDefault(emptyList())
+        if (all.any { n ->
+                cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }
+        ) {
+            availableNetworks = emptyList()
+            return
+        }
         val wifi = all.firstOrNull { n ->
             val caps = cm.getNetworkCapabilities(n)
             caps != null &&
