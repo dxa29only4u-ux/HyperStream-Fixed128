@@ -16,6 +16,13 @@ if corner_radius_import not in source:
         raise SystemExit("Could not locate the Compose geometry import anchor.")
     source = source.replace(size_import, size_import + corner_radius_import, 1)
 
+graphics_layer_import = "import androidx.compose.ui.graphics.graphicsLayer" + chr(10)
+if graphics_layer_import not in source:
+    color_import = "import androidx.compose.ui.graphics.Color" + chr(10)
+    if source.count(color_import) != 1:
+        raise SystemExit("Could not locate the Compose Color import anchor.")
+    source = source.replace(color_import, color_import + graphics_layer_import, 1)
+
 thread_count_anchor = '                    val activeThreads = (dm["activeThreads"] as? Number)?.toInt() ?: 0\n'
 thread_count_patch = (
     thread_count_anchor
@@ -71,33 +78,54 @@ private fun PdmSpeedometerHeroCard(
         animationSpec = tween(durationMillis = 420),
         label = "ookla_style_speed_fraction"
     )
+    val flipRotation by animateFloatAsState(
+        targetValue = if (showConnectionMap) 180f else 0f,
+        animationSpec = tween(durationMillis = 520),
+        label = "speed_indicator_card_flip"
+    )
     val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMBps)
     val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMBps)
+    val safeMaxThreads = maxThreads.coerceAtLeast(1)
+    val activeMapCells = (
+        (activeThreads.coerceAtLeast(0).toLong() * 256L + safeMaxThreads.toLong() - 1L) /
+            safeMaxThreads.toLong()
+    ).toInt().coerceIn(0, 256)
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .clickable(onClick = onToggleDialMode),
         shape = RoundedCornerShape(22.dp),
         color = Color(0xFF111111),
         border = BorderStroke(1.dp, Color(0xFF202020)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Column(
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(188.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // Front face: download speed.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationY = flipRotation
+                        cameraDistance = 24f * density
+                        alpha = if (flipRotation <= 90f) 1f else 0f
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                if (!collapsed && !showConnectionMap) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Box(
-                        modifier = Modifier
-                            .size(width = 116.dp, height = 106.dp)
-                            .clickable(onClick = onToggleDialMode),
+                        modifier = Modifier.size(width = 116.dp, height = 106.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -162,123 +190,75 @@ private fun PdmSpeedometerHeroCard(
                             drawCircle(Color(0xFF8D98A8), radius = 2.dp.toPx(), center = center)
                         }
                     }
-                } else if (showConnectionMap && !collapsed) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 116.dp, height = 106.dp)
-                            .clickable(onClick = onToggleDialMode),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            drawCircle(
-                                color = Color(0xFF343247),
-                                radius = size.minDimension * 0.38f,
-                                style = Stroke(width = 8.dp.toPx())
-                            )
-                            drawArc(
-                                brush = Brush.sweepGradient(
-                                    listOf(Color(0xFF20E6D2), Color(0xFF168BDF)),
-                                    center
-                                ),
-                                startAngle = -90f,
-                                sweepAngle = 360f * (activeThreads / maxThreads.toFloat()).coerceIn(0f, 1f),
-                                useCenter = false,
-                                style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                        Text(
-                            text = activeThreads.toString(),
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.size(30.dp),
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                            border = BorderStroke(1.5.dp, Color(0xFF24D9D0))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                modifier = Modifier.size(30.dp),
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.5.dp, Color(0xFF24D9D0))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDownward,
-                                    contentDescription = "Download speed",
-                                    tint = Color(0xFF24D9D0),
-                                    modifier = Modifier.size(17.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDownward,
+                                        contentDescription = "Download speed",
+                                        tint = Color(0xFF24D9D0),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Download Speed",
+                                color = Color(0xFFB5B5B8),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
+                                shape = CircleShape,
+                                color = Color(0xFF202124)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
+                                        tint = Color(0xFFB9C0CA),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
+
                         Text(
-                            text = if (showConnectionMap) "Active Threads" else "Download Speed",
-                            color = Color(0xFFB5B5B8),
-                            fontSize = 18.sp,
+                            text = displayedSpeed,
+                            color = Color(0xFFF5F5F6),
+                            fontSize = 42.sp,
+                            lineHeight = 48.sp,
+                            fontWeight = FontWeight.Light,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Peak $displayedPeak MB/s",
+                            color = Color(0xFF777A82),
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )
-                        Spacer(Modifier.weight(1f))
-                        Surface(
-                            modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
-                            shape = CircleShape,
-                            color = Color(0xFF202124)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
-                                    tint = Color(0xFFB9C0CA),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier.size(28.dp).clickable(onClick = onToggleCollapse),
-                            shape = CircleShape,
-                            color = Color(0xFF202124)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (collapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                                    contentDescription = if (collapsed) "Expand speed indicator" else "Collapse speed indicator",
-                                    tint = Color(0xFFB9C0CA),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = if (showConnectionMap) "$activeThreads / $maxThreads" else displayedSpeed,
-                        color = Color(0xFFF5F5F6),
-                        fontSize = 42.sp,
-                        lineHeight = 48.sp,
-                        fontWeight = FontWeight.Light,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = if (showConnectionMap) "$maxThreads configured thread slots" else "Peak $displayedPeak MB/s",
-                        color = Color(0xFF777A82),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
-                    if (!showConnectionMap) {
                         Text(
-                            text = "$activeThreads / $maxThreads active threads",
+                            text = "$activeThreads / $safeMaxThreads active threads",
                             color = Color(0xFF777A82),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -286,23 +266,39 @@ private fun PdmSpeedometerHeroCard(
                         )
                     }
                 }
+
+                Text(
+                    text = "TAP CARD TO VIEW THREAD MAP",
+                    modifier = Modifier.align(Alignment.End),
+                    color = Color(0xFF626B78),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
-            // 256-cell thread utilization map, normalized to the configured capacity.
-            val activeMapCells = (
-                (activeThreads.coerceAtLeast(0).toLong() * 256L + maxThreads.toLong() - 1L) /
-                    maxThreads.toLong()
-            ).toInt().coerceIn(0, 256)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            // Back face: the full-width 256-slot thread map.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationY = flipRotation - 180f
+                        cameraDistance = 24f * density
+                        alpha = if (flipRotation > 90f) 1f else 0f
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 38.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "THREAD MAP",
-                        color = Color(0xFF8A929E),
-                        fontSize = 9.sp,
+                        color = Color(0xFFB5B5B8),
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
@@ -311,25 +307,26 @@ private fun PdmSpeedometerHeroCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF24D9D0))
                         )
-                        Text("Active", color = Color(0xFF8A929E), fontSize = 9.sp)
+                        Text("Active", color = Color(0xFF8A929E), fontSize = 10.sp)
                         Box(
                             modifier = Modifier
                                 .padding(start = 5.dp)
-                                .size(6.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF293140))
                         )
-                        Text("Idle", color = Color(0xFF8A929E), fontSize = 9.sp)
+                        Text("Idle", color = Color(0xFF8A929E), fontSize = 10.sp)
                     }
                 }
+
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(108.dp)
                 ) {
                     val columns = 16
                     val rows = 16
@@ -349,6 +346,45 @@ private fun PdmSpeedometerHeroCard(
                             cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                         )
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "$activeThreads / $safeMaxThreads ACTIVE THREADS",
+                        color = Color(0xFF8A929E),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "TAP TO RETURN",
+                        color = Color(0xFF626B78),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            // Keep pause/resume accessible on both sides; this replaces the old collapse chevron.
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 12.dp)
+                    .size(28.dp)
+                    .clickable(onClick = onTogglePauseAll),
+                shape = CircleShape,
+                color = Color(0xFF202124)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
+                        tint = Color(0xFFB9C0CA),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
