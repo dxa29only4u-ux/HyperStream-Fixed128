@@ -50,6 +50,8 @@ fun SegmentMapBar(
         label = "download_progress_shimmer_position"
     )
 
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -78,7 +80,7 @@ fun SegmentMapBar(
         ) {
             val radius = CornerRadius(size.height / 2f, size.height / 2f)
             drawRoundRect(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = trackColor,
                 size = size,
                 cornerRadius = radius
             )
