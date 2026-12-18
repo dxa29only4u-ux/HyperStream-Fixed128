@@ -65,8 +65,10 @@ jobs:
 
       - name: Install Rust and Android target
         run: |
-          rustup toolchain install nightly --profile minimal
-          rustup default nightly
+          # Pin the known-good nightly: the 2026-12-18 nightly introduces lifetime errors
+          # while compiling jni 0.22.4; the 2026-12-17 nightly passed this exact dependency.
+          rustup toolchain install nightly-2026-12-17 --profile minimal
+          rustup default nightly-2026-12-17
           rustup target add aarch64-linux-android
           cargo install cargo-ndk --locked
 
