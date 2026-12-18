@@ -133,21 +133,6 @@ private fun PdmSpeedometerHeroCard(
         label = "thread_map_active_dot_scale"
     )
     val safeMaxThreads = maxThreads.coerceAtLeast(1)
-    val threadUtilization = (activeThreads.coerceAtLeast(0).toFloat() / safeMaxThreads.toFloat()).coerceIn(0f, 1f)
-    val animatedThreadUtilization by animateFloatAsState(
-        targetValue = threadUtilization,
-        animationSpec = tween(durationMillis = 650),
-        label = "thread_utilization_progress"
-    )
-    val progressShimmer by activeDotTransition.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1700),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "thread_progress_shimmer"
-    )
     val activeMapCells = (
         (activeThreads.coerceAtLeast(0).toLong() * 256L + safeMaxThreads.toLong() - 1L) /
             safeMaxThreads.toLong()
@@ -161,7 +146,7 @@ private fun PdmSpeedometerHeroCard(
             .pointerInput(showConnectionMap) {
                 detectTapGestures { offset ->
                     val touchesRightHalf = offset.x >= size.width / 2f
-                    // Pause is controlled elsewhere; every tap on the card flips its face.
+                    // Every tap on the indicator flips the card; pause controls live elsewhere.
                     flipTargetRotation.floatValue += if (touchesRightHalf) 180f else -180f
                     onToggleDialMode()
                 }
@@ -406,69 +391,28 @@ private fun PdmSpeedometerHeroCard(
                     }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(108.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "THREAD UTILIZATION",
-                            color = Color(0xFF8A929E),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${(threadUtilization * 100f).toInt()}%",
-                            color = Color(0xFF9C9BFF),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(18.dp)
-                    ) {
-                        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                    val columns = 16
+                    val rows = 16
+                    val gap = 3.dp.toPx()
+                    val cellWidth = (size.width - gap * (columns - 1)) / columns
+                    val cellHeight = (size.height - gap * (rows - 1)) / rows
+                    repeat(columns * rows) { index ->
+                        val column = index % columns
+                        val row = index / columns
                         drawRoundRect(
-                            color = Color(0xFF25283A),
-                            size = size,
-                            cornerRadius = radius
+                            color = if (index < activeMapCells) Color(0xFF24D9D0) else Color(0xFF293140),
+                            topLeft = Offset(
+                                column * (cellWidth + gap),
+                                row * (cellHeight + gap)
+                            ),
+                            size = Size(cellWidth, cellHeight),
+                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                         )
-                        val fillWidth = size.width * animatedThreadUtilization
-                        if (fillWidth > 0f) {
-                            drawRoundRect(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFF4542A8),
-                                        Color(0xFF7774F5),
-                                        Color(0xFF38D7D0)
-                                    ),
-                                    startX = 0f,
-                                    endX = maxOf(fillWidth, 1f)
-                                ),
-                                size = Size(fillWidth, size.height),
-                                cornerRadius = radius
-                            )
-                            val shimmerCenter = size.width * progressShimmer
-                            drawRoundRect(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color(0x66FFFFFF),
-                                        Color.Transparent
-                                    ),
-                                    startX = shimmerCenter - 44.dp.toPx(),
-                                    endX = shimmerCenter + 44.dp.toPx()
-                                ),
-                                size = Size(fillWidth, size.height),
-                                cornerRadius = radius
-                            )
-                        }
                     }
                 }
 
@@ -478,7 +422,7 @@ private fun PdmSpeedometerHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "$activeThreads / $safeMaxThreads THREADS ACTIVE",
+                        text = "$activeThreads / $safeMaxThreads ACTIVE THREADS",
                         color = Color(0xFF8A929E),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
