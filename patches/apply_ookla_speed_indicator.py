@@ -226,20 +226,6 @@ private fun PdmSpeedometerHeroCard(
                                 maxLines = 1
                             )
                             Spacer(Modifier.weight(1f))
-                            Surface(
-                                modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
-                                shape = CircleShape,
-                                color = Color(0xFF202124)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
-                                        tint = Color(0xFFB9C0CA),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
                         }
 
                         Text(
