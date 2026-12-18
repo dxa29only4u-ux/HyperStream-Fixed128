@@ -23,6 +23,16 @@ if graphics_layer_import not in source:
         raise SystemExit("Could not locate the Compose Color import anchor.")
     source = source.replace(color_import, color_import + graphics_layer_import, 1)
 
+pulse_imports = [
+    "import androidx.compose.animation.core.RepeatMode" + chr(10),
+    "import androidx.compose.animation.core.animateFloat" + chr(10),
+    "import androidx.compose.animation.core.infiniteRepeatable" + chr(10),
+    "import androidx.compose.animation.core.rememberInfiniteTransition" + chr(10),
+]
+for pulse_import in pulse_imports:
+    if pulse_import not in source:
+        source = source.replace(graphics_layer_import, graphics_layer_import + pulse_import, 1)
+
 thread_count_anchor = '                    val activeThreads = (dm["activeThreads"] as? Number)?.toInt() ?: 0\n'
 thread_count_patch = (
     thread_count_anchor
@@ -85,6 +95,25 @@ private fun PdmSpeedometerHeroCard(
     )
     val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMBps)
     val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMBps)
+    val activeDotTransition = rememberInfiniteTransition(label = "thread_map_active_dot")
+    val activeDotAlpha by activeDotTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "thread_map_active_dot_alpha"
+    )
+    val activeDotScale by activeDotTransition.animateFloat(
+        initialValue = 0.82f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "thread_map_active_dot_scale"
+    )
     val safeMaxThreads = maxThreads.coerceAtLeast(1)
     val activeMapCells = (
         (activeThreads.coerceAtLeast(0).toLong() * 256L + safeMaxThreads.toLong() - 1L) /
@@ -294,6 +323,11 @@ private fun PdmSpeedometerHeroCard(
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
+                                .graphicsLayer {
+                                    alpha = activeDotAlpha
+                                    scaleX = activeDotScale
+                                    scaleY = activeDotScale
+                                }
                                 .clip(CircleShape)
                                 .background(Color(0xFF24D9D0))
                         )
