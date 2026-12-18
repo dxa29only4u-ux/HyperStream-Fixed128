@@ -31,7 +31,7 @@ def rebrand_visible_strings(path: str) -> None:
         # the upstream HyperStreamCredits object.
         return re.sub(
             r'(\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*)|HyperStream',
-            lambda part: part.group(1) if part.group(1) is not None else "Hyperion",
+            lambda part: part.group(1) if part.group(1) is not None else "HyprLoad",
             match.group(0),
         )
 
@@ -49,12 +49,12 @@ def rebrand_visible_strings(path: str) -> None:
 replace_exact(
     "android/app/src/main/AndroidManifest.xml",
     'android:label="HyperStream"',
-    'android:label="Hyperion"',
+    'android:label="HyprLoad"',
 )
 replace_exact(
     "android/app/src/main/AndroidManifest.xml",
     'android:label="Download with HyperStream"',
-    'android:label="Download with Hyperion"',
+    'android:label="Download with HyprLoad"',
 )
 
 # Give Hyperion a distinct Android package so it installs alongside HyperStream.
@@ -75,7 +75,7 @@ replace_exact(
 replace_exact(
     "android/app/src/main/java/com/hyperstream/downloadmanager/service/HyperStreamDownloadService.kt",
     '"HyperStream 256-Worker Engine Ready"',
-    '"Hyperion Download Service Ready"',
+    ' "HyprLoad Download Service Ready" ',
     expected=2,
 )
 
@@ -96,28 +96,30 @@ replace_exact(
 replace_exact(
     "upstream/crates/android-ffi/src/models.rs",
     '"/storage/emulated/0/Download/HyperStream".to_string()',
-    '"/storage/emulated/0/Download/Hyperion".to_string()',
+    '"/storage/emulated/0/Download/HyprLoad".to_string()',
 )
 replace_exact(
     "android/settings.gradle.kts",
     'rootProject.name = "HyperStream"',
-    'rootProject.name = "Hyperion"',
+    'rootProject.name = "HyprLoad"',
 )
 
 repo_assets = Path("../assets")
 res = Path("android/app/src/main/res")
 
-# The two supplied PNGs are the authoritative launcher assets. Keep them as
-# PNGs end-to-end; never substitute the older WebP preview or redraw the mark.
-icon_sources = {
-    "ic_launcher": repo_assets / "ic_launcher.png",
-    "ic_launcher_round": repo_assets / "ic_launcher_round.png",
-}
-for icon_name, source in icon_sources.items():
-    if not source.is_file():
-        raise SystemExit(f"Missing supplied launcher image: {source}")
+# Use the newest uploaded HyprLoad icon as the single source of truth.
+# The upload is kept untouched; Android square/round resources are generated
+# from these original PNG bytes during the build.
+source = repo_assets / "branding" / "app-icon" / "20261218_190342.png"
+if not source.is_file():
+    raise SystemExit(f"Missing latest uploaded HyprLoad icon: {source}")
+image = source.read_bytes()
 
-    image = source.read_bytes()
+icon_sources = {
+    "ic_launcher": image,
+    "ic_launcher_round": image,
+}
+for icon_name, image in icon_sources.items():
 
     # Legacy launcher bitmap resources.
     for density in ("mipmap-nodpi", "mipmap-xxxhdpi"):
@@ -176,4 +178,4 @@ old_logo = res / "drawable-nodpi/hyperion_logo.webp"
 if old_logo.exists():
     old_logo.unlink()
 
-print("Hyperion branding applied using the two supplied launcher PNGs.")
+print("HyprLoad branding applied using the latest uploaded launcher PNG.")
