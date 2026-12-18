@@ -170,156 +170,163 @@ private fun PdmSpeedometerHeroCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.size(width = 116.dp, height = 96.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val samples = maxOf(speedHistory.size, 24)
-                            val values = if (speedHistory.isNotEmpty()) {
-                                val peak = (speedHistory.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
-                                speedHistory.takeLast(samples).map { it.toFloat() / peak }
-                            } else {
-                                (0 until samples).map { index ->
-                                    0.38f + 0.22f * kotlin.math.sin(index * 0.48f)
-                                }
-                            }
-                            val usableWidth = size.width - 4.dp.toPx()
-                            val points = values.mapIndexed { index, value ->
-                                val x = 2.dp.toPx() + usableWidth * index / (values.size - 1).coerceAtLeast(1)
-                                val y = size.height * (0.78f - value.coerceIn(0f, 1f) * 0.48f)
-                                Offset(x, y)
-                            }
-                            points.zipWithNext().forEachIndexed { index, (from, to) ->
-                                val hue = index.toFloat() / (points.size - 1).coerceAtLeast(1)
-                                val waveColor = androidx.compose.ui.graphics.lerp(
-                                    Color(0xFF8A35FF),
-                                    Color(0xFF24C8FF),
-                                    hue
-                                )
-                                drawLine(
-                                    color = waveColor.copy(alpha = 0.16f),
-                                    start = from,
-                                    end = to,
-                                    strokeWidth = 12.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawLine(
-                                    color = waveColor.copy(alpha = 0.42f),
-                                    start = from,
-                                    end = to,
-                                    strokeWidth = 6.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawLine(
-                                    color = waveColor,
-                                    start = from,
-                                    end = to,
-                                    strokeWidth = 2.4.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
-                            points.lastOrNull()?.let { tip ->
-                                drawCircle(
-                                    color = Color(0xFF6B5CFF).copy(alpha = 0.28f),
-                                    radius = 9.dp.toPx(),
-                                    center = tip
-                                )
-                                drawCircle(
-                                    color = Color(0xFF8BDEFF),
-                                    radius = 3.dp.toPx(),
-                                    center = tip
-                                )
-                            }
-                        }
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = "Live download speed",
-                            tint = Color(0xFF9A78FF),
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 2.dp)
-                                .size(34.dp)
-                        )
-                    }
-
+                    Icon(
+                        imageVector = Icons.Default.Bolt,
+                        contentDescription = "Download speed",
+                        tint = Color(0xFFFFB52E),
+                        modifier = Modifier.size(46.dp)
+                    )
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                modifier = Modifier.size(30.dp),
-                                shape = CircleShape,
-                                color = Color.Transparent,
-                                border = BorderStroke(1.5.dp, Color(0xFF24D9D0))
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDownward,
-                                        contentDescription = "Download speed",
-                                        tint = Color(0xFF24D9D0),
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                            }
                             Text(
-                                text = "Download Speed",
-                                color = Color(0xFFB5B5B8),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
+                                text = displayedSpeed,
+                                color = Color(0xFFE8E9FF),
+                                fontSize = 39.sp,
+                                lineHeight = 43.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
-                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "MB/s",
+                                color = Color(0xFFAEB4D4),
+                                fontSize = 17.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
                         }
-
-                        Text(
-                            text = displayedSpeed,
-                            color = Color(0xFFF5F5F6),
-                            fontSize = 42.sp,
-                            lineHeight = 48.sp,
-                            fontWeight = FontWeight.Light,
-                            maxLines = 1
-                        )
                         Text(
                             text = "Peak $displayedPeak MB/s",
-                            color = Color(0xFF777A82),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "$activeThreads / $safeMaxThreads active threads",
-                            color = Color(0xFF777A82),
-                            fontSize = 11.sp,
+                            color = Color(0xFF747B9A),
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )
                     }
+                    Text(
+                        text = "LIVE",
+                        color = Color(0xFF9C91FF),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .background(
+                                color = Color(0x332F2A70),
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
                 }
 
-                Text(
-                    text = "TAP CARD TO VIEW THREAD MAP",
-                    modifier = Modifier.align(Alignment.End),
-                    color = Color(0xFF626B78),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp)
+                ) {
+                    val samples = maxOf(speedHistory.size, 32)
+                    val values = if (speedHistory.isNotEmpty()) {
+                        val peak = (speedHistory.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
+                        speedHistory.takeLast(samples).map { it.toFloat() / peak }
+                    } else {
+                        (0 until samples).map { index ->
+                            0.38f + 0.22f * kotlin.math.sin(index * 0.48f)
+                        }
+                    }
+                    val left = 1.dp.toPx()
+                    val usableWidth = size.width - left * 2f
+                    val baseline = size.height * 0.88f
+                    val points = values.mapIndexed { index, value ->
+                        val x = left + usableWidth * index / (values.size - 1).coerceAtLeast(1)
+                        val y = baseline - value.coerceIn(0.05f, 1f) * size.height * 0.72f
+                        Offset(x, y)
+                    }
+                    if (points.size > 1) {
+                        val fillPath = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(points.first().x, baseline)
+                            lineTo(points.first().x, points.first().y)
+                            points.drop(1).forEach { lineTo(it.x, it.y) }
+                            lineTo(points.last().x, baseline)
+                            close()
+                        }
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0x665F48FF),
+                                    Color(0x225C3BCE),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                        )
+                        points.zipWithNext().forEachIndexed { index, (from, to) ->
+                            val hue = index.toFloat() / (points.size - 1).coerceAtLeast(1)
+                            val waveColor = androidx.compose.ui.graphics.lerp(
+                                Color(0xFF843BFF),
+                                Color(0xFF4B9CFF),
+                                hue
+                            )
+                            drawLine(
+                                color = waveColor.copy(alpha = 0.20f),
+                                start = from,
+                                end = to,
+                                strokeWidth = 13.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = waveColor.copy(alpha = 0.48f),
+                                start = from,
+                                end = to,
+                                strokeWidth = 6.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = waveColor,
+                                start = from,
+                                end = to,
+                                strokeWidth = 2.2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        points.lastOrNull()?.let { tip ->
+                            drawCircle(
+                                color = Color(0xFF8068FF).copy(alpha = 0.32f),
+                                radius = 10.dp.toPx(),
+                                center = tip
+                            )
+                            drawCircle(
+                                color = Color(0xFF9AABFF),
+                                radius = 3.dp.toPx(),
+                                center = tip
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "TAP TO VIEW THREAD MAP",
+                        color = Color(0xFF626B78),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
         }
