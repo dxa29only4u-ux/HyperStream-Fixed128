@@ -36,10 +36,6 @@ if graphics_layer_import not in source:
         raise SystemExit("Could not locate the Compose Color import anchor.")
     source = source.replace(color_import, color_import + graphics_layer_import, 1)
 
-transform_origin_import = "import androidx.compose.ui.graphics.TransformOrigin" + chr(10)
-if transform_origin_import not in source:
-    source = source.replace(graphics_layer_import, graphics_layer_import + transform_origin_import, 1)
-
 pulse_imports = [
     "import androidx.compose.animation.core.RepeatMode" + chr(10),
     "import androidx.compose.animation.core.animateFloat" + chr(10),
@@ -108,7 +104,6 @@ private fun PdmSpeedometerHeroCard(
     val flipTargetRotation = remember {
         mutableFloatStateOf(if (showConnectionMap) 180f else 0f)
     }
-    val flipPivotX = remember { mutableFloatStateOf(0f) }
     val flipRotation by animateFloatAsState(
         targetValue = flipTargetRotation.floatValue,
         animationSpec = tween(durationMillis = 520),
@@ -116,7 +111,6 @@ private fun PdmSpeedometerHeroCard(
     )
     val normalizedRotation = ((flipRotation % 360f) + 360f) % 360f
     val isBackFaceVisible = normalizedRotation >= 90f && normalizedRotation <= 270f
-    val cardTransformOrigin = TransformOrigin(flipPivotX.floatValue, 0.5f)
     val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMBps)
     val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMBps)
     val activeDotTransition = rememberInfiniteTransition(label = "thread_map_active_dot")
@@ -155,9 +149,7 @@ private fun PdmSpeedometerHeroCard(
                     val pauseHit = offset.x >= size.width - 44.dp.toPx() &&
                         offset.y <= 44.dp.toPx()
                     if (!pauseHit) {
-                        // Right-side taps hinge on the left edge and rotate left-to-right.
-                        // Left-side taps hinge on the right edge and rotate right-to-left.
-                        flipPivotX.floatValue = if (touchesRightHalf) 0f else 1f
+                        // Use the touched half to choose the flip direction around the card center.
                         flipTargetRotation.floatValue += if (touchesRightHalf) 180f else -180f
                         onToggleDialMode()
                     }
@@ -170,7 +162,6 @@ private fun PdmSpeedometerHeroCard(
                 .fillMaxSize()
                 .graphicsLayer {
                     rotationY = flipRotation
-                    transformOrigin = cardTransformOrigin
                     cameraDistance = 24f * density
                     alpha = if (isBackFaceVisible) 0f else 1f
                 },
@@ -351,7 +342,6 @@ private fun PdmSpeedometerHeroCard(
                 .fillMaxSize()
                 .graphicsLayer {
                     rotationY = flipRotation + 180f
-                    transformOrigin = cardTransformOrigin
                     cameraDistance = 24f * density
                     alpha = if (isBackFaceVisible) 1f else 0f
                 },
