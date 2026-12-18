@@ -375,20 +375,6 @@ private fun PdmSpeedometerHeroCard(
                         )
                         Text("Idle", color = Color(0xFF8A929E), fontSize = 10.sp)
                     }
-                    Surface(
-                        modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
-                        shape = CircleShape,
-                        color = Color(0xFF202124)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
-                                tint = Color(0xFFB9C0CA),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
                 }
 
                 Canvas(
