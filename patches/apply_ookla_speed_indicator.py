@@ -10,9 +10,6 @@ if tap_gesture_import not in source:
 pointer_input_import = "import androidx.compose.ui.input.pointer.pointerInput" + chr(10)
 if pointer_input_import not in source:
     source = source.replace("import androidx.compose.ui.Modifier" + chr(10), "import androidx.compose.ui.Modifier" + chr(10) + pointer_input_import, 1)
-transform_origin_import = "import androidx.compose.ui.graphics.TransformOrigin" + chr(10)
-if transform_origin_import not in source:
-    source = source.replace(graphics_layer_import, graphics_layer_import + transform_origin_import, 1)
 runtime_imports = [
     "import androidx.compose.runtime.mutableFloatStateOf" + chr(10),
     "import androidx.compose.runtime.remember" + chr(10),
@@ -38,6 +35,10 @@ if graphics_layer_import not in source:
     if source.count(color_import) != 1:
         raise SystemExit("Could not locate the Compose Color import anchor.")
     source = source.replace(color_import, color_import + graphics_layer_import, 1)
+
+transform_origin_import = "import androidx.compose.ui.graphics.TransformOrigin" + chr(10)
+if transform_origin_import not in source:
+    source = source.replace(graphics_layer_import, graphics_layer_import + transform_origin_import, 1)
 
 pulse_imports = [
     "import androidx.compose.animation.core.RepeatMode" + chr(10),
