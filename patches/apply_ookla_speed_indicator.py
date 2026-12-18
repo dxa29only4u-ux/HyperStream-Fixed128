@@ -132,6 +132,8 @@ private fun PdmSpeedometerHeroCard(
         ),
         label = "thread_map_active_dot_scale"
     )
+    val safeMaxThreads = maxThreads.coerceAtLeast(1)
+    val threadUtilization = (activeThreads.coerceAtLeast(0).toFloat() / safeMaxThreads.toFloat()).coerceIn(0f, 1f)
     val animatedThreadUtilization by animateFloatAsState(
         targetValue = threadUtilization,
         animationSpec = tween(durationMillis = 650),
@@ -146,8 +148,6 @@ private fun PdmSpeedometerHeroCard(
         ),
         label = "thread_progress_shimmer"
     )
-    val safeMaxThreads = maxThreads.coerceAtLeast(1)
-    val threadUtilization = (activeThreads.coerceAtLeast(0).toFloat() / safeMaxThreads.toFloat()).coerceIn(0f, 1f)
     val activeMapCells = (
         (activeThreads.coerceAtLeast(0).toLong() * 256L + safeMaxThreads.toLong() - 1L) /
             safeMaxThreads.toLong()
