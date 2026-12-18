@@ -132,6 +132,15 @@ private fun PdmSpeedometerHeroCard(
         ),
         label = "thread_map_active_dot_scale"
     )
+    val waveMotion by activeDotTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.28318f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "front_speed_wave_motion"
+    )
     val safeMaxThreads = maxThreads.coerceAtLeast(1)
     val activeMapCells = (
         (activeThreads.coerceAtLeast(0).toLong() * 256L + safeMaxThreads.toLong() - 1L) /
@@ -176,146 +185,162 @@ private fun PdmSpeedometerHeroCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Bolt,
-                        contentDescription = "Download speed",
-                        tint = Color(0xFFFFB52E),
-                        modifier = Modifier.size(46.dp)
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    Canvas(
+                        modifier = Modifier.size(width = 54.dp, height = 58.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = displayedSpeed,
-                                color = Color(0xFFE8E9FF),
-                                fontSize = 39.sp,
-                                lineHeight = 43.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
+                        val lightning = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(size.width * 0.62f, size.height * 0.02f)
+                            lineTo(size.width * 0.22f, size.height * 0.55f)
+                            quadraticTo(
+                                size.width * 0.18f, size.height * 0.62f,
+                                size.width * 0.29f, size.height * 0.62f
                             )
-                            Text(
-                                text = "MB/s",
-                                color = Color(0xFFAEB4D4),
-                                fontSize = 17.sp,
-                                lineHeight = 22.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                            lineTo(size.width * 0.47f, size.height * 0.62f)
+                            lineTo(size.width * 0.37f, size.height * 0.98f)
+                            lineTo(size.width * 0.80f, size.height * 0.37f)
+                            quadraticTo(
+                                size.width * 0.84f, size.height * 0.31f,
+                                size.width * 0.73f, size.height * 0.31f
                             )
+                            lineTo(size.width * 0.54f, size.height * 0.31f)
+                            close()
                         }
-                        Text(
-                            text = "Peak $displayedPeak MB/s",
-                            color = Color(0xFF747B9A),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1
+                        // One restrained halo pass, followed by the crisp violet bolt.
+                        drawPath(
+                            path = lightning,
+                            color = Color(0xFF9A5CFF).copy(alpha = 0.30f),
+                            style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawPath(
+                            path = lightning,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFD4B5FF),
+                                    Color(0xFF9A55FF),
+                                    Color(0xFF713BFF)
+                                ),
+                                start = Offset(0f, 0f),
+                                end = Offset(size.width, size.height)
+                            )
                         )
                     }
-                    Text(
-                        text = "LIVE",
-                        color = Color(0xFF9C91FF),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .background(
-                                color = Color(0x332F2A70),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy((-2).dp)
+                    ) {
+                        Text(
+                            text = displayedSpeed,
+                            color = Color(0xFFE7E5FF),
+                            fontSize = 39.sp,
+                            lineHeight = 42.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "MB/s",
+                            color = Color(0xFFB4AED8),
+                            fontSize = 17.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .height(66.dp)
                 ) {
-                    val samples = maxOf(speedHistory.size, 32)
-                    val values = if (speedHistory.isNotEmpty()) {
-                        val peak = (speedHistory.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
-                        speedHistory.takeLast(samples).map { it.toFloat() / peak }
+                    val sampleCount = maxOf(speedHistory.size, 36)
+                    val normalizedHistory = if (speedHistory.isNotEmpty()) {
+                        val peak = (speedHistory.maxOrNull() ?: 1L)
+                            .coerceAtLeast(1L)
+                            .toFloat()
+                        speedHistory.takeLast(sampleCount).map { it.toFloat() / peak }
                     } else {
-                        (0 until samples).map { index ->
-                            0.38f + 0.22f * kotlin.math.sin(index * 0.48f)
+                        (0 until sampleCount).map { index ->
+                            0.42f + 0.28f * kotlin.math.sin(index * 0.34f)
                         }
                     }
-                    val left = 1.dp.toPx()
-                    val usableWidth = size.width - left * 2f
-                    val baseline = size.height * 0.88f
-                    val points = values.mapIndexed { index, value ->
-                        val x = left + usableWidth * index / (values.size - 1).coerceAtLeast(1)
-                        val y = baseline - value.coerceIn(0.05f, 1f) * size.height * 0.72f
+
+                    val leftInset = 1.dp.toPx()
+                    val plotWidth = size.width - leftInset * 2f
+                    val baseline = size.height * 0.91f
+                    val points = normalizedHistory.mapIndexed { index, value ->
+                        val x = leftInset + plotWidth * index /
+                            (normalizedHistory.size - 1).coerceAtLeast(1)
+                        val organicMotion = kotlin.math.sin(index * 0.31f + waveMotion) * 1.4f
+                        val y = baseline -
+                            value.coerceIn(0.04f, 1f) * size.height * 0.72f +
+                            organicMotion
                         Offset(x, y)
                     }
+
                     if (points.size > 1) {
-                        val fillPath = androidx.compose.ui.graphics.Path().apply {
+                        val smoothCurve = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(points.first().x, points.first().y)
+                            for (index in 0 until points.lastIndex) {
+                                val previous = points[(index - 1).coerceAtLeast(0)]
+                                val current = points[index]
+                                val next = points[index + 1]
+                                val afterNext = points[(index + 2).coerceAtMost(points.lastIndex)]
+                                val controlOneX = current.x + (next.x - previous.x) / 6f
+                                val controlOneY = current.y + (next.y - previous.y) / 6f
+                                val controlTwoX = next.x - (afterNext.x - current.x) / 6f
+                                val controlTwoY = next.y - (afterNext.y - current.y) / 6f
+                                cubicTo(
+                                    controlOneX, controlOneY,
+                                    controlTwoX, controlTwoY,
+                                    next.x, next.y
+                                )
+                            }
+                        }
+
+                        val areaFill = androidx.compose.ui.graphics.Path().apply {
                             moveTo(points.first().x, baseline)
                             lineTo(points.first().x, points.first().y)
-                            points.drop(1).forEach { lineTo(it.x, it.y) }
+                            addPath(smoothCurve)
                             lineTo(points.last().x, baseline)
                             close()
                         }
                         drawPath(
-                            path = fillPath,
+                            path = areaFill,
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color(0x665F48FF),
-                                    Color(0x225C3BCE),
+                                    Color(0x665B35C9),
+                                    Color(0x2A48238F),
                                     Color.Transparent
                                 ),
                                 startY = 0f,
                                 endY = size.height
                             )
                         )
-                        points.zipWithNext().forEachIndexed { index, (from, to) ->
-                            val hue = index.toFloat() / (points.size - 1).coerceAtLeast(1)
-                            val waveColor = androidx.compose.ui.graphics.lerp(
-                                Color(0xFF843BFF),
-                                Color(0xFF4B9CFF),
-                                hue
-                            )
-                            drawLine(
-                                color = waveColor.copy(alpha = 0.20f),
-                                start = from,
-                                end = to,
-                                strokeWidth = 13.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = waveColor.copy(alpha = 0.48f),
-                                start = from,
-                                end = to,
-                                strokeWidth = 6.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = waveColor,
-                                start = from,
-                                end = to,
-                                strokeWidth = 2.2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
-                        points.lastOrNull()?.let { tip ->
-                            drawCircle(
-                                color = Color(0xFF8068FF).copy(alpha = 0.32f),
-                                radius = 10.dp.toPx(),
-                                center = tip
-                            )
-                            drawCircle(
-                                color = Color(0xFF9AABFF),
-                                radius = 3.dp.toPx(),
-                                center = tip
-                            )
-                        }
+
+                        // A single soft halo keeps the wave luminous without stacked segment strokes.
+                        drawPath(
+                            path = smoothCurve,
+                            color = Color(0xFF8B4DFF).copy(alpha = 0.24f),
+                            style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawPath(
+                            path = smoothCurve,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color(0xFF8B43FF),
+                                    Color(0xFF7356FF),
+                                    Color(0xFF3F9BFF)
+                                ),
+                                startX = 0f,
+                                endX = size.width
+                            ),
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                        )
                     }
                 }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
