@@ -179,70 +179,76 @@ private fun PdmSpeedometerHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(width = 116.dp, height = 106.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier.size(width = 116.dp, height = 96.dp),
+                        contentAlignment = Alignment.CenterStart
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val diameter = size.minDimension * 0.88f
-                            val topLeft = Offset(
-                                (size.width - diameter) / 2f,
-                                (size.height - diameter) / 2f
-                            )
-                            val arcSize = Size(diameter, diameter)
-                            val center = Offset(
-                                topLeft.x + diameter / 2f,
-                                topLeft.y + diameter / 2f
-                            )
-                            val stroke = 8.dp.toPx()
-                            val startAngle = 135f
-                            val sweep = 270f
-
-                            drawArc(
-                                color = Color(0xFF343247),
-                                startAngle = startAngle,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = stroke, cap = StrokeCap.Butt)
-                            )
-
-                            if (animatedFraction > 0.002f) {
-                                drawArc(
-                                    brush = Brush.sweepGradient(
-                                        colors = listOf(
-                                            Color(0xFF20E6D2),
-                                            Color(0xFF20C9EA),
-                                            Color(0xFF168BDF),
-                                            Color(0xFF20E6D2)
-                                        ),
-                                        center = center
-                                    ),
-                                    startAngle = startAngle,
-                                    sweepAngle = sweep * animatedFraction,
-                                    useCenter = false,
-                                    topLeft = topLeft,
-                                    size = arcSize,
-                                    style = Stroke(width = stroke, cap = StrokeCap.Butt)
+                            val samples = maxOf(speedHistory.size, 24)
+                            val values = if (speedHistory.isNotEmpty()) {
+                                val peak = (speedHistory.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
+                                speedHistory.takeLast(samples).map { it.toFloat() / peak }
+                            } else {
+                                (0 until samples).map { index ->
+                                    0.38f + 0.22f * kotlin.math.sin(index * 0.48f)
+                                }
+                            }
+                            val usableWidth = size.width - 4.dp.toPx()
+                            val points = values.mapIndexed { index, value ->
+                                val x = 2.dp.toPx() + usableWidth * index / (values.size - 1).coerceAtLeast(1)
+                                val y = size.height * (0.78f - value.coerceIn(0f, 1f) * 0.48f)
+                                Offset(x, y)
+                            }
+                            points.zipWithNext().forEachIndexed { index, (from, to) ->
+                                val hue = index.toFloat() / (points.size - 1).coerceAtLeast(1)
+                                val waveColor = androidx.compose.ui.graphics.lerp(
+                                    Color(0xFF8A35FF),
+                                    Color(0xFF24C8FF),
+                                    hue
+                                )
+                                drawLine(
+                                    color = waveColor.copy(alpha = 0.16f),
+                                    start = from,
+                                    end = to,
+                                    strokeWidth = 12.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = waveColor.copy(alpha = 0.42f),
+                                    start = from,
+                                    end = to,
+                                    strokeWidth = 6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = waveColor,
+                                    start = from,
+                                    end = to,
+                                    strokeWidth = 2.4.dp.toPx(),
+                                    cap = StrokeCap.Round
                                 )
                             }
-
-                            val needleAngle = (startAngle + sweep * animatedFraction) * PI / 180.0
-                            val needleLength = diameter * 0.34f
-                            val tip = Offset(
-                                center.x + (cos(needleAngle) * needleLength).toFloat(),
-                                center.y + (sin(needleAngle) * needleLength).toFloat()
-                            )
-                            drawLine(
-                                color = Color(0xFFBFC5D0),
-                                start = center,
-                                end = tip,
-                                strokeWidth = 4.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawCircle(Color(0xFFE8EDF4), radius = 5.dp.toPx(), center = center)
-                            drawCircle(Color(0xFF8D98A8), radius = 2.dp.toPx(), center = center)
+                            points.lastOrNull()?.let { tip ->
+                                drawCircle(
+                                    color = Color(0xFF6B5CFF).copy(alpha = 0.28f),
+                                    radius = 9.dp.toPx(),
+                                    center = tip
+                                )
+                                drawCircle(
+                                    color = Color(0xFF8BDEFF),
+                                    radius = 3.dp.toPx(),
+                                    center = tip
+                                )
+                            }
                         }
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = "Live download speed",
+                            tint = Color(0xFF9A78FF),
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 2.dp)
+                                .size(34.dp)
+                        )
                     }
 
                     Column(
