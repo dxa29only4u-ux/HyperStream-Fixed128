@@ -4,6 +4,22 @@ target = Path("android/app/src/main/java/com/hyperstream/downloadmanager/a2ui/A2
 source = target.read_text(encoding="utf-8")
 
 download_icon_import = "import androidx.compose.material.icons.filled.ArrowDownward" + chr(10)
+tap_gesture_import = "import androidx.compose.foundation.gestures.detectTapGestures" + chr(10)
+if tap_gesture_import not in source:
+    source = source.replace("import androidx.compose.foundation.clickable" + chr(10), "import androidx.compose.foundation.clickable" + chr(10) + tap_gesture_import, 1)
+pointer_input_import = "import androidx.compose.ui.input.pointer.pointerInput" + chr(10)
+if pointer_input_import not in source:
+    source = source.replace("import androidx.compose.ui.Modifier" + chr(10), "import androidx.compose.ui.Modifier" + chr(10) + pointer_input_import, 1)
+transform_origin_import = "import androidx.compose.ui.graphics.TransformOrigin" + chr(10)
+if transform_origin_import not in source:
+    source = source.replace(graphics_layer_import, graphics_layer_import + transform_origin_import, 1)
+runtime_imports = [
+    "import androidx.compose.runtime.mutableFloatStateOf" + chr(10),
+    "import androidx.compose.runtime.remember" + chr(10),
+]
+for runtime_import in runtime_imports:
+    if runtime_import not in source:
+        source = source.replace("import androidx.compose.runtime.getValue" + chr(10), "import androidx.compose.runtime.getValue" + chr(10) + runtime_import, 1)
 corner_radius_import = "import androidx.compose.ui.geometry.CornerRadius" + chr(10)
 if download_icon_import not in source:
     bolt_import = "import androidx.compose.material.icons.filled.Bolt" + chr(10)
@@ -88,11 +104,18 @@ private fun PdmSpeedometerHeroCard(
         animationSpec = tween(durationMillis = 420),
         label = "ookla_style_speed_fraction"
     )
+    val flipTargetRotation = remember {
+        mutableFloatStateOf(if (showConnectionMap) 180f else 0f)
+    }
+    val flipPivotX = remember { mutableFloatStateOf(0f) }
     val flipRotation by animateFloatAsState(
-        targetValue = if (showConnectionMap) 180f else 0f,
+        targetValue = flipTargetRotation.floatValue,
         animationSpec = tween(durationMillis = 520),
         label = "speed_indicator_card_flip"
     )
+    val normalizedRotation = ((flipRotation % 360f) + 360f) % 360f
+    val isBackFaceVisible = normalizedRotation >= 90f && normalizedRotation <= 270f
+    val cardTransformOrigin = TransformOrigin(flipPivotX.floatValue, 0.5f)
     val displayedSpeed = String.format(java.util.Locale.US, "%.2f", speedMBps)
     val displayedPeak = String.format(java.util.Locale.US, "%.2f", peakMBps)
     val activeDotTransition = rememberInfiniteTransition(label = "thread_map_active_dot")
@@ -120,31 +143,45 @@ private fun PdmSpeedometerHeroCard(
             safeMaxThreads.toLong()
     ).toInt().coerceIn(0, 256)
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
-            .clickable(onClick = onToggleDialMode),
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF111111),
-        border = BorderStroke(1.dp, Color(0xFF202020)),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+            .height(188.dp)
+            .pointerInput(showConnectionMap) {
+                detectTapGestures { offset ->
+                    val touchesRightHalf = offset.x >= size.width / 2f
+                    val pauseHit = offset.x >= size.width - 44.dp.toPx() &&
+                        offset.y <= 44.dp.toPx()
+                    if (!pauseHit) {
+                        // Right-side taps hinge on the left edge and rotate left-to-right.
+                        // Left-side taps hinge on the right edge and rotate right-to-left.
+                        flipPivotX.floatValue = if (touchesRightHalf) 0f else 1f
+                        flipTargetRotation.floatValue += if (touchesRightHalf) 180f else -180f
+                        onToggleDialMode()
+                    }
+                }
+            }
     ) {
-        Box(
+        // Front face: the complete card surface rotates, including its background and border.
+        Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(188.dp)
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationY = flipRotation
+                    transformOrigin = cardTransformOrigin
+                    cameraDistance = 24f * density
+                    alpha = if (isBackFaceVisible) 0f else 1f
+                },
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF111111),
+            border = BorderStroke(1.dp, Color(0xFF202020)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
-            // Front face: download speed.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = flipRotation
-                        cameraDistance = 24f * density
-                        alpha = if (flipRotation <= 90f) 1f else 0f
-                    }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -255,6 +292,20 @@ private fun PdmSpeedometerHeroCard(
                                 maxLines = 1
                             )
                             Spacer(Modifier.weight(1f))
+                            Surface(
+                                modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
+                                shape = CircleShape,
+                                color = Color(0xFF202124)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
+                                        tint = Color(0xFFB9C0CA),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
 
                         Text(
@@ -291,22 +342,32 @@ private fun PdmSpeedometerHeroCard(
                 )
             }
 
-            // Back face: the full-width 256-slot thread map.
+        }
+
+        // Back face: its own complete card surface rotates with the thread map.
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationY = flipRotation + 180f
+                    transformOrigin = cardTransformOrigin
+                    cameraDistance = 24f * density
+                    alpha = if (isBackFaceVisible) 1f else 0f
+                },
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF111111),
+            border = BorderStroke(1.dp, Color(0xFF202020)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = flipRotation - 180f
-                        cameraDistance = 24f * density
-                        alpha = if (flipRotation > 90f) 1f else 0f
-                    }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 38.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -340,6 +401,20 @@ private fun PdmSpeedometerHeroCard(
                                 .background(Color(0xFF293140))
                         )
                         Text("Idle", color = Color(0xFF8A929E), fontSize = 10.sp)
+                    }
+                    Surface(
+                        modifier = Modifier.size(28.dp).clickable(onClick = onTogglePauseAll),
+                        shape = CircleShape,
+                        color = Color(0xFF202124)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
+                                tint = Color(0xFFB9C0CA),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -388,25 +463,6 @@ private fun PdmSpeedometerHeroCard(
                 }
             }
 
-            // Keep pause/resume accessible on both sides; this replaces the old collapse chevron.
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 12.dp)
-                    .size(28.dp)
-                    .clickable(onClick = onTogglePauseAll),
-                shape = CircleShape,
-                color = Color(0xFF202124)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (hasActive) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (hasActive) "Pause all downloads" else "Resume downloads",
-                        tint = Color(0xFFB9C0CA),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
         }
     }
 }
